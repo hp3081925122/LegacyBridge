@@ -34,7 +34,7 @@ public final class Buffers {
             return client == null ? RegistryAccess.EMPTY : client.registryAccess();
         }
     }
-    static RegistryFriendlyByteBuf wrap(io.netty.buffer.ByteBuf buf) {
+    public static RegistryFriendlyByteBuf wrap(io.netty.buffer.ByteBuf buf) {
         return buf instanceof RegistryFriendlyByteBuf b ? b : new RegistryFriendlyByteBuf(buf, access(), ConnectionType.NEOFORGE);
     }
     public static FriendlyByteBuf writeItem(FriendlyByteBuf buf, ItemStack stack) {

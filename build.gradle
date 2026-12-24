@@ -13,6 +13,10 @@ group = project.mod_group_id
 repositories {
     mavenLocal()
     maven {
+        url = 'https://maven.architectury.dev/'
+        content { includeGroup 'dev.architectury' }
+    }
+    maven {
         url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
         content { includeGroup 'software.bernie.geckolib' }
     }
@@ -81,11 +85,13 @@ if (!file('src/main/java/com/hp/legacybridge/runtime/cap/CapabilitiesBridge.java
 
 dependencies {
     // 仅编译旧插件适配器需要接口，玩家端仍由已安装的原生前置 提供实现。
+    compileOnly("dev.architectury:architectury-neoforge:13.0.12") { transitive = false }
     compileOnly "curse.maven:jei-238222:8792638"
     compileOnly "curse.maven:jade-324717:8591319"
     compileOnly "top.theillusivec4.curios:curios-neoforge:9.6.1+1.21.1"
     compileOnly "software.bernie.geckolib:geckolib-neoforge-1.21.1:4.9.3"
     if (!providers.gradleProperty("minimal").isPresent()) {
+    runtimeOnly("dev.architectury:architectury-neoforge:13.0.12") { transitive = false }
     runtimeOnly "curse.maven:jei-238222:8792638"
     // Just Enough Characters 为客户端专用模组，runServer 时自动排除以避免专用服务端加载失败
     if (!gradle.startParameter.taskNames.any { it.toLowerCase().contains('server') }) {

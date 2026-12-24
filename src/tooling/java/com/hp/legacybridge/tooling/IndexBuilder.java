@@ -25,7 +25,8 @@ public final class IndexBuilder {
                     for (var entry : Collections.list(source.entries())) {
                         if (!entry.getName().endsWith(".class")) continue;
                         // 旧渲染器继承的游戏方法和桥接方法需要沿原生父类查找。
-                        if (!Api.tracked(entry.getName()) && !entry.getName().startsWith("software/bernie/geckolib/")) continue;
+                        if (!Api.tracked(entry.getName()) && !entry.getName().startsWith("software/bernie/geckolib/")
+                                && !entry.getName().startsWith("dev/architectury/")) continue;
                         try (var in = source.getInputStream(entry)) {
                             var reader = new ClassReader(in);
                             index.add(reader.getClassName(), Api.describe(reader, true));

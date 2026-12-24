@@ -28,12 +28,16 @@ public final class PluginAudit {
             root = "top/theillusivec4/curios/";
             plugin = "type/capability/ICurioItem";
             marker = null;
+        } else if (target.equals("architectury")) {
+            root = "dev/architectury/";
+            plugin = "platform/Platform";
+            marker = null;
         } else if (target.equals("geckolib")) {
             root = "software/bernie/geckolib/";
             plugin = "animatable/GeoAnimatable";
             marker = null;
         } else throw new IllegalArgumentException("Unknown plugin API " + target);
-        api = target.equals("geckolib") ? root : root + "api/";
+        api = target.equals("geckolib") || target.equals("architectury") ? root : root + "api/";
     }
     private final Api platform = load();
     private final Set<String> unsupported = new TreeSet<>(), internal = new TreeSet<>();
@@ -54,6 +58,15 @@ public final class PluginAudit {
         // 动画队列的部分操作继承自标准库，标准库不在游戏符号索引内。
         if (platform.inherits(owner,"java/util/LinkedList") && Arrays.stream(LinkedList.class.getMethods())
                 .anyMatch(m -> m.getName().equals(name) && Type.getMethodDescriptor(m).equals(desc))) return;
+        if (root.equals("dev/architectury/")) {
+            for (Class<?> type : List.of(Iterable.class, java.util.function.Supplier.class,
+                    java.util.function.IntSupplier.class, java.util.function.IntConsumer.class)) {
+                if (platform.inherits(owner, Type.getInternalName(type)) && Arrays.stream(type.getMethods())
+                        .anyMatch(m -> m.getName().equals(name) && Type.getMethodDescriptor(m).equals(desc))) return;
+            }
+            if (platform.inherits(owner, "it/unimi/dsi/fastutil/ints/IntConsumer")
+                    && name.equals("accept") && desc.equals("(I)V")) return;
+        }
         if (name.equals("ordinal") && desc.equals("()I") && platform.inherits(owner,"java/lang/Enum")) return;
         (owner.startsWith(api) ? unsupported : internal).add(owner + "." + name + desc);
     }
@@ -72,6 +85,7 @@ public final class PluginAudit {
                 else if (i instanceof LdcInsnNode ldc) handle(ldc.cst);
             }
         }
+        if (root.equals("dev/architectury/")) return true;
         if (root.equals(api)) return node.interfaces.stream().anyMatch(i -> platform.inherits(i,api + plugin))
                 || platform.inherits(node.superName,api + plugin);
         if (marker == null) return platform.inherits(node.name,api + plugin) || node.interfaces.contains(api + plugin)

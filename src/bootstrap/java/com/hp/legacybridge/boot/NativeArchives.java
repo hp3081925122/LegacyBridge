@@ -49,6 +49,12 @@ final class NativeArchives {
             if (options.size() != 1) throw new IOException("Expected one native provider for " + id);
             var provider = options.getFirst();
             if (source != null && !source.equals(provider.path)) throw new IOException("Split native provider " + input.label());
+            // 9 系列调用方经桥接后使用 13 系列。两代的内部实现和事件接口不再逐成员等价。
+            if (id.equals("architectury") && input.ids().size() == 1 && Archive.accepts("[9,10)", input.version())
+                    && Archive.accepts(range, input.version()) && Archive.accepts("[13.0.12,14)", provider.version)) {
+                ArchitecturyCalls.verifyProvider(embedded, provider.path);
+                return true;
+            }
             if (provider.version.isBlank() || !Archive.accepts(range, provider.version))
                 throw new IOException("Native " + id + " " + provider.version + " outside " + range);
             source = provider.path;

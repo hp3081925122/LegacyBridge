@@ -11,15 +11,20 @@ final class IntegrationNames extends Remapper {
     private boolean jade;
     private boolean curios;
     private boolean gecko;
+    private boolean architectury;
     private byte[] source;
     private Boolean geckoMath;
     IntegrationNames(Names base) { this.base = base; }
     void begin(byte[] source) {
-        jei = jade = curios = gecko = false;
+        jei = jade = curios = gecko = architectury = false;
         this.source = source;
         geckoMath = null;
     }
     @Override public String map(String name) {
+        if (name.startsWith(ArchitecturyCalls.ROOT)) {
+            architectury = true;
+            return ArchitecturyCalls.map(name);
+        }
         if (name.startsWith(GeckoCalls.ROOT)) {
             gecko = true;
             return GeckoCalls.map(name);
@@ -50,10 +55,14 @@ final class IntegrationNames extends Remapper {
         }
         return base.map(name);
     }
-    @Override public String mapMethodName(String owner,String name,String desc) { return base.mapMethodName(owner,name,desc); }
+    @Override public String mapMethodName(String owner,String name,String desc) {
+        if (name.equals("arch$tab")) architectury = true;
+        return base.mapMethodName(owner,name,desc);
+    }
     @Override public String mapFieldName(String owner,String name,String desc) { return base.mapFieldName(owner,name,desc); }
     @Override public String mapInvokeDynamicMethodName(String name,String desc) { return base.mapInvokeDynamicMethodName(name,desc); }
     void adapt(Api api,ClassNode node,List<MethodNode> generated,Set<String> errors) {
+        if (architectury) ArchitecturyCalls.patch(api,node,generated);
         if (jei) JeiCalls.patch(api,node,generated);
         if (jade) JadeCalls.patch(api,node,errors);
         if (gecko) GeckoCalls.patch(api,node,generated,errors);
