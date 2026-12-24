@@ -75,6 +75,9 @@ final class Extensions {
             if (parts.length < 2 || parts.length > 3 || !parts[0].matches("(public|protected)([-+]f)?")) {
                 errors.add("Unsupported access rule " + rule); continue;
             }
+            // 旧选项页的列表已由新版选项基类声明，访问规则也必须落在字段声明类上。
+            if (parts.length == 3 && parts[1].equals("net.minecraft.client.gui.screens.SimpleOptionsSubScreen")
+                    && api.rename(parts[2]).equals("list")) parts[1] = "net.minecraft.client.gui.screens.options.OptionsSubScreen";
             String owner = names.map(parts[1].replace('.', '/'));
             var shape = api.type(owner);
             if (shape == null && tracked(owner)) {

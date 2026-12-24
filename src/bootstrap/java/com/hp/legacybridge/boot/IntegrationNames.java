@@ -7,6 +7,7 @@ import org.objectweb.asm.tree.*;
 /** 每个输入包独立记录当前类实际涉及的前置。只对命中的类检查专有调用。 */
 final class IntegrationNames extends Remapper {
     private final Names base;
+    boolean criteria;
     private boolean puzzles;
     private boolean balm;
     private boolean kotlin;
@@ -21,12 +22,15 @@ final class IntegrationNames extends Remapper {
     IntegrationNames(Names base) { this.base = base; }
     void begin(byte[] source) {
         puzzles = balm = kotlin = jei = jade = curios = gecko = architectury = vertexBuffer = false;
+        criteria = false;
         this.source = source;
         geckoMath = null;
     }
     @Override public String map(String name) {
         if (name.equals("me/shedaniel/autoconfig/util/forge/UtilsImpl"))
             return "me/shedaniel/autoconfig/util/neoforge/UtilsImpl";
+        if (name.equals(Api.MC + "advancements/CriteriaTriggers") || name.equals(Api.MC + "advancements/critereon/ContextAwarePredicate")
+                || name.equals(Api.MC + "advancements/critereon/EntityPredicate")) criteria = true;
         if (name.startsWith(BookshelfCalls.ROOT)) return BookshelfCalls.map(name);
         if (name.startsWith(PuzzlesCalls.ROOT)) {
             puzzles = true;
@@ -75,6 +79,9 @@ final class IntegrationNames extends Remapper {
         return base.map(name);
     }
     @Override public Object mapValue(Object value) {
+        if (value instanceof org.objectweb.asm.Type type && type.getSort() == org.objectweb.asm.Type.OBJECT
+                && type.getInternalName().equals(WidgetCalls.SCREEN_DIR + "multiplayer/Realms32bitWarningScreen"))
+            return org.objectweb.asm.Type.getObjectType(Api.LIB + "ui/LegacySimpleOptions$RetiredRealmsWarning");
         Object mapped = super.mapValue(value);
         return mapped instanceof org.objectweb.asm.Handle handle ? KotlinCalls.handle(handle) : mapped;
     }

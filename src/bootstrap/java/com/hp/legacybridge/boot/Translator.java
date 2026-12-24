@@ -20,6 +20,7 @@ public final class Translator {
     private final EntityCalls entities;
     private final EquipmentCalls equipment;
     private final LateStats stats=new LateStats();
+    private final CriterionCalls criteria = new CriterionCalls();
     private final Extensions extensions;
     private final Map<String,String> locations = new TreeMap<>();
     private final Set<String> own = new HashSet<>();
@@ -76,6 +77,7 @@ public final class Translator {
         api.add(name, declaration);
         entities.inspect(reader,declaration);
         stats.scan(reader,declaration);
+        criteria.scan(reader, declaration);
     }
     public byte[] translate(byte[] source) {
         scope.prepare(own);
@@ -113,6 +115,7 @@ public final class Translator {
         var generated = new ArrayList<MethodNode>();
         var codecs = new CodecCalls(api);
         integrations.adapt(api, node, generated, errors);
+        var criterionSubscriber = integrations.criteria ? criteria.adapt(api, node, stats.modId) : null;
         for (int i = 0; i < node.methods.size(); i++) {
             var old = raw.methods.get(i);
             var body = node.methods.get(i);
@@ -153,6 +156,16 @@ public final class Translator {
         scope.visit(node);
         // Kotlin 原生加载器会识别单例并注册实例订阅，不能套用静态类的拆分规则。
         var companion = extensions.kotlinLoader ? null : SubscriberClasses.split(node);
+        addSubscriber(criterionSubscriber);
+        addSubscriber(companion);
+        var writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        node.accept(writer);
+        byte[] code = writer.toByteArray();
+        api.addClass(code, true);
+        rewritten++;
+        return code;
+    }
+    private void addSubscriber(ClassNode companion) {
         if (companion != null) {
             var auxiliary = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             companion.accept(auxiliary);
@@ -162,12 +175,6 @@ public final class Translator {
             api.addClass(target,true);
             check(target);
         }
-        var writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-        node.accept(writer);
-        byte[] code = writer.toByteArray();
-        api.addClass(code, true);
-        rewritten++;
-        return code;
     }
     public void finish() { scope.finish(locations); }
     public void check(byte[] code) {

@@ -26,8 +26,28 @@ final class WidgetCalls {
             "setRenderBackground","setRenderTopAndBottom","updateSize","addBig","addSmall");
     private WidgetCalls() {}
 
+    // 选项页的 Mixin 必须继承原版目标实际拥有的基类，普通旧子类仍使用含选项数组的适配器。
+    private static void optionsMixin(ClassNode type) {
+        String old = LIB + "ui/LegacySimpleOptions";
+        String current = SCREEN_DIR + "options/OptionsSubScreen";
+        String args = "(L" + SCREEN_DIR + "Screen;L" + MC + "client/Options;L" + MC + "network/chat/Component;";
+        type.superName = current;
+        if (type.signature != null) type.signature = type.signature.replace("L" + old + ";", "L" + current + ";");
+        for (var method : type.methods) for (var op : method.instructions) {
+            if (op instanceof MethodInsnNode call && call.owner.equals(old) && call.getOpcode() == INVOKESPECIAL) {
+                if (call.name.equals("<init>") && call.desc.equals(args + "[L" + MC + "client/OptionInstance;)V")) {
+                    method.instructions.insertBefore(call, new InsnNode(POP));
+                    call.desc = args + ")V";
+                }
+                call.owner = current;
+            }
+            if (op instanceof FieldInsnNode field && field.owner.equals(old)) field.owner = current;
+        }
+    }
+
     static void prepare(ClassNode type,Api api,Names names,Extensions extensions) {
         if (type.superName==null) return;
+        if (type.superName.equals(LIB + "ui/LegacySimpleOptions") && InjectionPoints.present(type)) optionsMixin(type);
         String after=BASES.get(type.superName);
         if (after!=null) {
             if (type.signature!=null) type.signature=type.signature.replace("L"+type.superName,"L"+after);
