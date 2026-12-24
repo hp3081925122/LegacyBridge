@@ -7,6 +7,7 @@ import org.objectweb.asm.tree.*;
 /** 每个输入包独立记录当前类实际涉及的前置。只对命中的类检查专有调用。 */
 final class IntegrationNames extends Remapper {
     private final Names base;
+    private boolean balm;
     private boolean kotlin;
     private boolean jei;
     private boolean jade;
@@ -18,13 +19,17 @@ final class IntegrationNames extends Remapper {
     private Boolean geckoMath;
     IntegrationNames(Names base) { this.base = base; }
     void begin(byte[] source) {
-        kotlin = jei = jade = curios = gecko = architectury = vertexBuffer = false;
+        balm = kotlin = jei = jade = curios = gecko = architectury = vertexBuffer = false;
         this.source = source;
         geckoMath = null;
     }
     @Override public String map(String name) {
         if (name.equals("me/shedaniel/autoconfig/util/forge/UtilsImpl"))
             return "me/shedaniel/autoconfig/util/neoforge/UtilsImpl";
+        if (name.startsWith(BalmCalls.ROOT)) {
+            balm = true;
+            return BalmCalls.map(name);
+        }
         if (name.startsWith(KotlinCalls.ROOT)) {
             kotlin = true;
             return KotlinCalls.map(name);
@@ -78,6 +83,7 @@ final class IntegrationNames extends Remapper {
     @Override public String mapFieldName(String owner,String name,String desc) { return base.mapFieldName(owner,name,desc); }
     @Override public String mapInvokeDynamicMethodName(String name,String desc) { return base.mapInvokeDynamicMethodName(name,desc); }
     void adapt(Api api,ClassNode node,List<MethodNode> generated,Set<String> errors) {
+        if (balm) BalmCalls.patch(api,node);
         if (kotlin) KotlinCalls.patch(node,errors);
         if (vertexBuffer) ClothRenderCalls.patch(api, node, generated);
         if (architectury) ArchitecturyCalls.patch(api,node,generated);

@@ -37,6 +37,15 @@ public final class Buffers {
     public static RegistryFriendlyByteBuf wrap(io.netty.buffer.ByteBuf buf) {
         return buf instanceof RegistryFriendlyByteBuf b ? b : new RegistryFriendlyByteBuf(buf, access(), ConnectionType.NEOFORGE);
     }
+    /** 旧版 Balm 消息按原注册表编号读写，保留未知编号的空值语义。 */
+    public static <T> void writeId(FriendlyByteBuf buf, IdMap<T> registry, T value) {
+        int id = registry.getId(value);
+        if (id == -1) throw new IllegalArgumentException("Unknown registry entry: " + value);
+        buf.writeVarInt(id);
+    }
+    public static <T> T readById(FriendlyByteBuf buf, IdMap<T> registry) {
+        return registry.byId(buf.readVarInt());
+    }
     public static FriendlyByteBuf writeItem(FriendlyByteBuf buf, ItemStack stack) {
         ItemStack.OPTIONAL_STREAM_CODEC.encode(wrap(buf), stack);
         return buf;

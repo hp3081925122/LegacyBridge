@@ -32,6 +32,10 @@ public final class PluginAudit {
             root = "me/shedaniel/";
             plugin = "clothconfig2/api/ConfigBuilder";
             marker = null;
+        } else if (target.equals("balm")) {
+            root = "net/blay09/mods/balm/";
+            plugin = "Balm";
+            marker = null;
         } else if (target.equals("architectury")) {
             root = "dev/architectury/";
             plugin = "platform/Platform";
@@ -74,6 +78,7 @@ public final class PluginAudit {
             if (platform.inherits(owner, "it/unimi/dsi/fastutil/ints/IntConsumer")
                     && name.equals("accept") && desc.equals("(I)V")) return;
         }
+        if (name.equals("name") && desc.equals("()Ljava/lang/String;") && platform.inherits(owner,"java/lang/Enum")) return;
         if (name.equals("ordinal") && desc.equals("()I") && platform.inherits(owner,"java/lang/Enum")) return;
         (owner.startsWith(api) ? unsupported : internal).add(owner + "." + name + desc);
     }
@@ -92,7 +97,7 @@ public final class PluginAudit {
                 else if (i instanceof LdcInsnNode ldc) handle(ldc.cst);
             }
         }
-        if (root.equals("dev/architectury/") || root.equals("me/shedaniel/")) return true;
+        if (root.equals("dev/architectury/") || root.equals("me/shedaniel/") || root.equals("net/blay09/mods/balm/")) return true;
         if (root.equals(api)) return node.interfaces.stream().anyMatch(i -> platform.inherits(i,api + plugin))
                 || platform.inherits(node.superName,api + plugin);
         if (marker == null) return platform.inherits(node.name,api + plugin) || node.interfaces.contains(api + plugin)
@@ -111,7 +116,8 @@ public final class PluginAudit {
         try (var zip = new ZipFile(path.toFile())) {
             var pending = new ArrayList<byte[]>();
             boolean cloth = root.equals("me/shedaniel/");
-            if (cloth) {
+            boolean balm = root.equals("net/blay09/mods/balm/");
+            if (cloth || balm) {
                 // 配置界面可能使用模组自带的按钮父类，还要应用原包声明的访问转换规则。
                 var input = Archive.inspect(path);
                 if (input != null) tr.inspect(input, zip);
@@ -121,7 +127,7 @@ public final class PluginAudit {
                 byte[] source = Archive.bytes(zip,e);
                 String constants = new String(source, java.nio.charset.StandardCharsets.ISO_8859_1);
                 boolean referenced = cloth ? ClothConfigTypes.referenced(constants) : constants.contains(root);
-                if (cloth || referenced) tr.declare(e.getName(),source);
+                if (cloth || balm || referenced) tr.declare(e.getName(),source);
                 if (referenced) pending.add(source);
             }
             var translated = pending.stream().map(tr::translate).toList();
