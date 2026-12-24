@@ -70,6 +70,7 @@ final class CriterionCalls {
             boolean setup = modId != null && (method.desc.equals("(L" + NEO + SETUP + ";)V") || method.desc.equals("()V"))
                     && entries.contains(node.name + "." + method.name) && linear(method);
             for (var op : method.instructions) {
+                PredicateCalls.patch(op);
                 if (!(op instanceof MethodInsnNode call)) continue;
                 if (call.getOpcode() == INVOKEVIRTUAL && call.owner.equals(MC + "advancements/critereon/ContextAwarePredicate")
                         && call.name.equals("toJson") && call.desc.equals("(L" + BASE + "$WriteContext;)Lcom/google/gson/JsonElement;")) {

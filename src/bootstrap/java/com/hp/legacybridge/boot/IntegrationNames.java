@@ -29,8 +29,7 @@ final class IntegrationNames extends Remapper {
     @Override public String map(String name) {
         if (name.equals("me/shedaniel/autoconfig/util/forge/UtilsImpl"))
             return "me/shedaniel/autoconfig/util/neoforge/UtilsImpl";
-        if (name.equals(Api.MC + "advancements/CriteriaTriggers") || name.equals(Api.MC + "advancements/critereon/ContextAwarePredicate")
-                || name.equals(Api.MC + "advancements/critereon/EntityPredicate")) criteria = true;
+        if (name.equals(Api.MC + "advancements/CriteriaTriggers") || name.startsWith(Api.MC + "advancements/critereon/")) criteria = true;
         if (name.startsWith(BookshelfCalls.ROOT)) return BookshelfCalls.map(name);
         if (name.startsWith(PuzzlesCalls.ROOT)) {
             puzzles = true;
@@ -83,7 +82,7 @@ final class IntegrationNames extends Remapper {
                 && type.getInternalName().equals(WidgetCalls.SCREEN_DIR + "multiplayer/Realms32bitWarningScreen"))
             return org.objectweb.asm.Type.getObjectType(Api.LIB + "ui/LegacySimpleOptions$RetiredRealmsWarning");
         Object mapped = super.mapValue(value);
-        return mapped instanceof org.objectweb.asm.Handle handle ? KotlinCalls.handle(handle) : mapped;
+        return mapped instanceof org.objectweb.asm.Handle handle ? PredicateCalls.handle(KotlinCalls.handle(handle)) : mapped;
     }
     @Override public String mapMethodName(String owner,String name,String desc) {
         if (owner.equals(BookshelfCalls.ROOT + "api/util/MathsHelper") && name.equals("nextIntInclusive")

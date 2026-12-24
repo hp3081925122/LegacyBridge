@@ -14,7 +14,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 /** 使用新版原生的玩家监听和条件验证，保留旧触发器的读写回调。 */
 public final class LegacyCriteria {
     private LegacyCriteria() {}
-    private static final ContextAwarePredicate ANY = ContextAwarePredicate.create();
+    public static final ContextAwarePredicate ANY = ContextAwarePredicate.create();
 
     public static void publish(RegisterEvent event, Trigger<?> value) {
         ResourceLocation id = value.getId();
@@ -34,7 +34,7 @@ public final class LegacyCriteria {
         private final DynamicOps<?> ops;
         private ReadContext(DynamicOps<?> ops) { this.ops = ops; }
         private <V> ContextAwarePredicate decode(DynamicOps<V> target, JsonElement json) {
-            return EntityPredicate.ADVANCEMENT_CODEC.parse(target, JsonOps.INSTANCE.convertTo(target, json))
+            return EntityPredicate.ADVANCEMENT_CODEC.parse(target, JsonOps.INSTANCE.convertTo(target, LegacyPredicates.player(json)))
                     .getOrThrow(JsonParseException::new);
         }
         public static ContextAwarePredicate fromJson(JsonObject obj, String key, ReadContext context) {
@@ -85,7 +85,7 @@ public final class LegacyCriteria {
             @Override public <V> DataResult<Pair<T,V>> decode(DynamicOps<V> ops, V input) {
                 try {
                     JsonObject data = ops.convertTo(JsonOps.INSTANCE, input).getAsJsonObject();
-                    var instance = Objects.requireNonNull(createInstance(data, new ReadContext(ops)));
+                    var instance = LegacyPredicates.withOps(ops, () -> Objects.requireNonNull(createInstance(data, new ReadContext(ops))));
                     return DataResult.success(Pair.of(instance, ops.empty()));
                 } catch (RuntimeException e) {
                     return DataResult.error(() -> "Invalid legacy criterion " + getId() + ": " + e);
@@ -93,7 +93,7 @@ public final class LegacyCriteria {
             }
             @Override public <V> DataResult<V> encode(T value, DynamicOps<V> ops, V prefix) {
                 try {
-                    JsonObject data = value.serializeToJson(new WriteContext(ops));
+                    JsonObject data = LegacyPredicates.withOps(ops, () -> value.serializeToJson(new WriteContext(ops)));
                     V converted = JsonOps.INSTANCE.convertTo(ops, data);
                     return ops.getMap(converted).flatMap(map -> ops.mergeToMap(prefix, map));
                 } catch (RuntimeException e) {
