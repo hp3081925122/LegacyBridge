@@ -18,6 +18,20 @@ final class BookshelfCalls {
         return switch (key) {
             case "Constants" -> ROOT + "common/impl/Constants";
             case "api/util/IPlatformHelper", "api/function/CachedSupplier", "api/util/MathsHelper" -> ROOT + "common/" + key;
+            case "api/block/InventoryBlock", "api/block/entity/InventoryBlockEntity", "api/block/entity/WorldlyInventoryBlockEntity" ->
+                    BRIDGE + key.substring(key.lastIndexOf('/') + 1);
+            case "api/inventory/IInventoryAccess" -> BRIDGE + "InventoryAccess";
+            case "api/inventory/ContainerInventoryAccess" -> BRIDGE + "InventoryAccess$Direct";
+            case "api/util/IInventoryHelper" -> BRIDGE + "Helpers$InventoryHelper";
+            case "api/util/IConstructHelper" -> BRIDGE + "Helpers$ConstructHelper";
+            case "api/util/WorldHelper" -> BRIDGE + "Helpers";
+            case "api/block/IBindRenderLayer" -> BRIDGE + "BindRenderLayer";
+            case "api/data/recipes/RecipeBaseData" -> BRIDGE + "RecipeBaseData";
+            case "api/registry/RecipeTypeEntries" -> BRIDGE + "Services$RecipeTypeEntries";
+            case "api/registry/RegistryObject" -> BRIDGE + "Services$RegistryObject";
+            case "api/serialization/SerializerEnum" -> BRIDGE + "SerializerEnum";
+            case "api/client/RenderHelper" -> BRIDGE + "FluidRenderer";
+            case "api/data/sound/Sound" -> BRIDGE + "Sound";
             case "api/Services" -> BRIDGE + "Services";
             case "api/ClientServices", "api/util/RenderHelper" -> BRIDGE + "ClientServices";
             case "api/util/IClientHelper" -> BRIDGE + "ClientServices$IClientHelper";

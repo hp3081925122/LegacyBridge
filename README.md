@@ -7,7 +7,7 @@
 1. 使用独立的 1.21.1 NeoForge 游戏实例和新测试世界。已存在的存档先备份，升级后的物品数据、方块实体和世界生成结果可能无法原样回退。
 2. 在同一个 `mods/` 根目录放入 `legacybridge-1.21.1-neoforge-0.1.0-dev.jar` 和要运行的旧版原包，保留原文件。只安装来源可信的模组。兼容层会在本机转换并执行旧模组的代码。
 3. 按物理端安装所需依赖。对于有专门接口适配的 JEI、Curios、GeckoLib、Jade、Architectury API 和 Cloth Config API，请按需安装对应的 1.21.1 NeoForge 版本。已核对的版本包括 Architectury 13.0.12 和 Cloth Config 15.0.140。避免同一 Mod ID 同时存在两个版本。
-   使用 Bookshelf 20.x 的旧模组请安装一份 NeoForge 1.21.1 版 Bookshelf（已核对 21.1.81），不要同时放入旧版前置。已接入平台查询、物品提示、资源重载以及常用 JSON、NBT 和网络序列化接口。Enchantment Descriptions 17.1.21 通过离线链接检查。Tips 和 GameStages 仍涉及原版界面或进度接口差异，Botany Pots 需要额外的容器、配方与渲染适配。
+   使用 Bookshelf 20.x 的旧模组请安装一份 NeoForge 1.21.1 版 Bookshelf（已核对 21.1.81），不要同时放入旧版前置。已接入平台查询、物品提示、资源重载以及常用 JSON、NBT 和网络序列化接口。Enchantment Descriptions 17.1.21 和 Botany Pots 已通过离线链接检查。花盆的 143 份原版材料配方通过了反序列化和网络往返检查，实际种植、自动导出和客户端渲染仍待进游戏验证。Tips 和 GameStages 仍涉及原版界面或进度接口差异。
 
    使用 Puzzles Lib 的旧模组请安装 1.21.1 NeoForge 版 Puzzles Lib（已核对 21.1.66），无需另装 8.x。已适配常用注册、生命周期、客户端事件、实体组件及网络消息。旧版数据生成器和依赖旧附魔子类的注册仍不支持。
    使用 Balm 的旧模组请安装一份 1.21.1 NeoForge 版 Balm（已核对 21.0.67、21.0.68）。支持旧版初始化、消息与配置同步、容器存档和动态模型的接口转换。新版 Balm 自带 Kuma API。不要再放入 7.x 的 Forge 前置。

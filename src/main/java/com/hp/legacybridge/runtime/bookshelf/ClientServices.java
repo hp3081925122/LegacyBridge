@@ -5,6 +5,9 @@ import java.lang.reflect.Field;
 import java.util.*;
 import net.minecraft.advancements.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientAdvancements;
 import net.minecraft.client.player.LocalPlayer;
@@ -16,6 +19,13 @@ public final class ClientServices {
     private ClientServices() {}
     public interface IClientHelper { Set<AdvancementHolder> getCompletedAdvancements(LocalPlayer player); }
     public static final IClientHelper CLIENT = player -> Progress.completed(player.connection.getAdvancements());
+
+    static void bindLayers(Iterable<Block> blocks) {
+        Loading.get().getModEventBus().addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(() -> {
+            for (Block block : blocks) if (block instanceof BindRenderLayer layer)
+                ItemBlockRenderTypes.setRenderLayer(block, layer.getRenderLayerToBind());
+        }));
+    }
 
     static void register(Iterable<PreparableReloadListener> listeners) {
         Loading.get().getModEventBus().addListener(RegisterClientReloadListenersEvent.class,
