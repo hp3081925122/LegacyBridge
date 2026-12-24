@@ -204,6 +204,8 @@ final class Names extends Remapper {
     }
     @Override public String mapMethodName(String owner, String name, String descriptor) {
         if (name.startsWith("m_") || name.startsWith("f_")) name = api.rename(name);
+        if (owner.equals(FG + "fml/ModLoadingContext") && name.equals("getContainer")
+                && descriptor.equals("()L" + FG + "fml/ModContainer;")) return "getActiveContainer";
         if (owner.equals(LootCalls.BUILT) && name.equals("m_78769_") && descriptor.equals(LootCalls.REGISTER)) return "register";
         if (name.equals("getLootingLevel") && owner.equals(FG+"event/entity/living/LivingDropsEvent")) features.add("Looting");
         if (owner.equals(FG+"network/NetworkHooks") && name.equals("getEntitySpawningPacket")

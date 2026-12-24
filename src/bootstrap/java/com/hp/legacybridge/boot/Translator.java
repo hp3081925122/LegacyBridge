@@ -151,7 +151,8 @@ public final class Translator {
         }
         if (stats.migrate(node)) names.features.add("Statistics");
         scope.visit(node);
-        var companion = SubscriberClasses.split(node);
+        // Kotlin 原生加载器会识别单例并注册实例订阅，不能套用静态类的拆分规则。
+        var companion = extensions.kotlinLoader ? null : SubscriberClasses.split(node);
         if (companion != null) {
             var auxiliary = new ClassWriter(ClassWriter.COMPUTE_MAXS);
             companion.accept(auxiliary);

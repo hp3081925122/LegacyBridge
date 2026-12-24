@@ -7,6 +7,7 @@ import org.objectweb.asm.tree.*;
 /** 每个输入包独立记录当前类实际涉及的前置。只对命中的类检查专有调用。 */
 final class IntegrationNames extends Remapper {
     private final Names base;
+    private boolean kotlin;
     private boolean jei;
     private boolean jade;
     private boolean curios;
@@ -17,13 +18,17 @@ final class IntegrationNames extends Remapper {
     private Boolean geckoMath;
     IntegrationNames(Names base) { this.base = base; }
     void begin(byte[] source) {
-        jei = jade = curios = gecko = architectury = vertexBuffer = false;
+        kotlin = jei = jade = curios = gecko = architectury = vertexBuffer = false;
         this.source = source;
         geckoMath = null;
     }
     @Override public String map(String name) {
         if (name.equals("me/shedaniel/autoconfig/util/forge/UtilsImpl"))
             return "me/shedaniel/autoconfig/util/neoforge/UtilsImpl";
+        if (name.startsWith(KotlinCalls.ROOT)) {
+            kotlin = true;
+            return KotlinCalls.map(name);
+        }
         if (name.startsWith(ArchitecturyCalls.ROOT)) {
             architectury = true;
             return ArchitecturyCalls.map(name);
@@ -58,7 +63,13 @@ final class IntegrationNames extends Remapper {
         }
         return base.map(name);
     }
+    @Override public Object mapValue(Object value) {
+        Object mapped = super.mapValue(value);
+        return mapped instanceof org.objectweb.asm.Handle handle ? KotlinCalls.handle(handle) : mapped;
+    }
     @Override public String mapMethodName(String owner,String name,String desc) {
+        if (name.equals("getEventBus$kfflang") && owner.equals(KotlinCalls.ROOT + "KotlinModContainer")
+                && desc.equals("()L" + Api.FG + "eventbus/api/IEventBus;")) return "getEventBus";
         if (name.equals("arch$tab")) architectury = true;
         if ((name.equals("renderBackBackground") || name.equals("renderScrollBar") || name.equals("fillGradient"))
                 && desc.contains("L" + RenderCalls.V + "BufferBuilder;")) vertexBuffer = true;
@@ -67,6 +78,7 @@ final class IntegrationNames extends Remapper {
     @Override public String mapFieldName(String owner,String name,String desc) { return base.mapFieldName(owner,name,desc); }
     @Override public String mapInvokeDynamicMethodName(String name,String desc) { return base.mapInvokeDynamicMethodName(name,desc); }
     void adapt(Api api,ClassNode node,List<MethodNode> generated,Set<String> errors) {
+        if (kotlin) KotlinCalls.patch(node,errors);
         if (vertexBuffer) ClothRenderCalls.patch(api, node, generated);
         if (architectury) ArchitecturyCalls.patch(api,node,generated);
         if (jei) JeiCalls.patch(api,node,generated);

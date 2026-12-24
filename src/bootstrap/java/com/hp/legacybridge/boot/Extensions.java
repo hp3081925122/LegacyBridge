@@ -23,6 +23,7 @@ final class Extensions {
     final Set<String> hidden = new HashSet<>();
     final Map<String,Map<String,String>> refmaps = new HashMap<>();
     private final Set<String> seenConfigs = new HashSet<>();
+    boolean kotlinLoader;
     NestedArchives context;
     Extensions(Api api, Names names, Set<String> errors) {
         this.api = api; this.names = names; this.errors = errors;
@@ -34,6 +35,7 @@ final class Extensions {
     }
     void read(Archive.Input input, ZipFile zip) throws IOException {
         Config config = new TomlParser().parse(input.metadata());
+        kotlinLoader = "kotlinforforge".equals(config.get("modLoader"));
         List<Config> rules = config.getOrElse("accessTransformers", List.<Config>of());
         if (!rules.isEmpty()) widgetFile=rules.getFirst().getOrElse("file",AT);
         if (rules.isEmpty() && zip.getEntry(AT) != null) access(zip, AT);

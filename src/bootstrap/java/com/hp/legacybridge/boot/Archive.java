@@ -80,6 +80,7 @@ public final class Archive {
                 if (!id.matches("[a-z][a-z0-9_]{1,63}") || Set.of("legacybridge", "neoforge", "forge", "minecraft").contains(id))
                     problems.add("Invalid or reserved ID " + id);
                 if (ids.contains(id)) problems.add("Duplicate ID " + id);
+                if (id.equals("kotlinforforge")) problems.add("Install Kotlin for Forge 5.x for NeoForge 1.21.1");
                 if (id.equals("cloth_config")) problems.add("Install Cloth Config API for NeoForge 1.21.1 instead of translating the Forge runtime");
                 if (id.equals("architectury")) problems.add("Install Architectury API for NeoForge 1.21.1 instead of translating the Forge runtime");
                 if (id.equals("jei")) problems.add("Install JEI for NeoForge 1.21.1 instead of translating the Forge JEI runtime");
@@ -100,6 +101,10 @@ public final class Archive {
                     String range = dep.getOrElse("versionRange", "");
                     boolean required = dep.getOrElse("mandatory", true);
                     // 只调整明确接受已核对的旧 API 且排斥目标版本的范围。保留依赖的必要性、顺序和物理端。
+                    if (name.equals("kotlinforforge") && !accepts(range, "5.12.0") && accepts(range, "4.12.0")) {
+                        range = "[5.12.0,6)";
+                        dep.set("versionRange", range);
+                    }
                     if (name.equals("cloth_config") && !accepts(range, "15.0.140") && accepts(range, "11.1.136")) {
                         range = "[15.0.140,16)";
                         dep.set("versionRange", range);
@@ -144,9 +149,15 @@ public final class Archive {
                 }
             }
             if (otherVersion || !(evidence || shared && series20) || ids.isEmpty()) return null;
-            if (!Set.of("javafml", "lowcodefml").contains(language)) problems.add("Language provider " + language);
-            if (!accepts(loading, LOADER)) problems.add("Language range " + loading);
-            doc.set("loaderVersion", "[4,)");
+            if (language.equals("kotlinforforge")) {
+                // 语言版本由 Kotlin 加载器提供，不能拿 Forge 47 的版本号校验。
+                if (!accepts(loading, "4.12.0")) problems.add("Kotlin for Forge language range " + loading);
+                doc.set("loaderVersion", "[5,6)");
+            } else {
+                if (!Set.of("javafml", "lowcodefml").contains(language)) problems.add("Language provider " + language);
+                if (!accepts(loading, LOADER)) problems.add("Language range " + loading);
+                doc.set("loaderVersion", "[4,)");
+            }
             if (values.getValue("MixinConfigs") != null) {
                 List<Config> list = new ArrayList<>(doc.getOrElse("mixins", List.<Config>of()));
                 for (String entry : values.getValue("MixinConfigs").split(",")) {
