@@ -13,7 +13,7 @@ import static com.hp.legacybridge.boot.Names.*;
 public final class Translator {
     private final Api api;
     private final Names names;
-    private final JeiCalls jei;
+    private final IntegrationNames integrations;
     private final Set<String> errors;
     private final Calls calls;
     private final Extensions extensions;
@@ -24,7 +24,7 @@ public final class Translator {
     public Translator(Api base, Set<String> errors) {
         this.api = new Api(base);
         this.names = new Names(api);
-        this.jei = new JeiCalls(names);
+        this.integrations = new IntegrationNames(names);
         this.errors = errors;
         this.calls = new Calls(api, errors);
         this.extensions = new Extensions(api, names, errors);
@@ -43,7 +43,7 @@ public final class Translator {
             errors.add("Mismatched or repeated class " + path);
             return;
         }
-        api.add(name, Api.describe(reader, true, jei, errors));
+        api.add(name, Api.describe(reader, true, integrations, errors));
     }
     public byte[] translate(byte[] source) {
         var input = new ClassReader(source);
@@ -53,8 +53,8 @@ public final class Translator {
             raw.interfaces.add(NEO + "bus/api/ICancellableEvent");
         }
         ClassNode node = new ClassNode();
-        jei.used = false;
-        raw.accept(new ClassRemapper(node, jei));
+        integrations.begin();
+        raw.accept(new ClassRemapper(node, integrations));
         node.innerClasses.removeIf(inner -> inner.outerName != null && tracked(inner.outerName)
                 && (!inner.name.startsWith(inner.outerName + "$") || api.type(inner.outerName) == null));
         if (node.visibleAnnotations != null) for (var a : node.visibleAnnotations) {
@@ -68,7 +68,7 @@ public final class Translator {
         boolean injection = InjectionPoints.present(node);
         if (injection) new InjectionPoints(api, names, errors, node, extensions.refmaps.getOrDefault(node.name, Map.of())).apply(node);
         var generated = new ArrayList<MethodNode>();
-        if (jei.used) JeiCalls.patch(api, node, generated);
+        integrations.adapt(api, node, generated, errors);
         for (int i = 0; i < node.methods.size(); i++) {
             var old = raw.methods.get(i);
             var body = node.methods.get(i);

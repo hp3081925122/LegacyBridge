@@ -70,13 +70,14 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 dependencies {
     // 仅编译旧插件适配器需要接口，玩家端仍由已安装的原生 JEI 提供实现。
     compileOnly "curse.maven:jei-238222:8792638"
+    compileOnly "curse.maven:jade-324717:8591319"
     if (!providers.gradleProperty("minimal").isPresent()) {
     runtimeOnly "curse.maven:jei-238222:8792638"
     // Just Enough Characters 为客户端专用模组，runServer 时自动排除以避免专用服务端加载失败
     if (!gradle.startParameter.taskNames.any { it.toLowerCase().contains('server') }) {
         implementation "curse.maven:just-enough-characters-250702:8117474"
     }
-    implementation "curse.maven:jade-324717:8591319"
+    runtimeOnly "curse.maven:jade-324717:8591319"
     }
 }
 

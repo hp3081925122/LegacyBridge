@@ -74,6 +74,7 @@ public final class Archive {
                     problems.add("Invalid or reserved ID " + id);
                 if (ids.contains(id)) problems.add("Duplicate ID " + id);
                 if (id.equals("jei")) problems.add("Install JEI for NeoForge 1.21.1 instead of translating the Forge JEI runtime");
+                if (id.equals("jade")) problems.add("Install Jade for NeoForge 1.21.1 instead of translating the Forge Jade runtime");
                 ids.add(id);
                 String declared = mod.getOrElse("version", jarVersion).replace("$" + "{file.jarVersion}", jarVersion);
                 mod.set("version", declared);
@@ -88,6 +89,10 @@ public final class Archive {
                             && (accepts(range, "15.20.0.134") || accepts(range, "15.74.0.228"))) {
                         range = "[19.51.0.418,20)";
                         dep.set("versionRange", range);
+                    }
+                    if (name.equals("jade") && !accepts(range,"15.10.6") && accepts(range,"11.13.2")) {
+                        range = "[15.10.6,16)";
+                        dep.set("versionRange",range);
                     }
                     dep.remove("mandatory");
                     if (!dep.contains("type")) dep.set("type", required ? "required" : "optional");

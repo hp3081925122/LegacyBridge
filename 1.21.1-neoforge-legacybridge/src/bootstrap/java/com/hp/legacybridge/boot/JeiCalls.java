@@ -9,7 +9,7 @@ import static com.hp.legacybridge.boot.Api.*;
 import static com.hp.legacybridge.boot.Calls.*;
 
 /** 只在确有 JEI 引用的旧类内运行，不直接解析 JEI 或客户端类。 */
-final class JeiCalls extends org.objectweb.asm.commons.Remapper {
+final class JeiCalls {
     private static final String PREFIX = "mezz/jei/api/";
     private static final String HELPER = LIB + "jei/JeiBridge";
     private static final String PROPERTIES = PREFIX + "gui/handlers/IGuiProperties";
@@ -20,13 +20,8 @@ final class JeiCalls extends org.objectweb.asm.commons.Remapper {
     private static final String FLUID_NBT = "(" + FLUID + "J" + NBT + ")";
     private static final Set<String> GETTERS = Set.of("getScreenClass","getGuiLeft","getGuiTop","getGuiXSize",
             "getGuiYSize","getScreenWidth","getScreenHeight");
-    private final Names base;
-    boolean used;
-    JeiCalls(Names base) { this.base = base; }
-
-    @Override public String map(String name) {
-        if (!name.startsWith("mezz/jei/")) return base.map(name);
-        used = true;
+    private JeiCalls() {}
+    static String map(String name) {
         return switch (name) {
             case "mezz/jei/common/gui/elements/DrawableNineSliceTexture" -> "mezz/jei/common/gui/elements/ScalableDrawable";
             case "mezz/jei/library/ingredients/TypedIngredient" -> "mezz/jei/common/ingredients/TypedIngredient";
@@ -36,10 +31,6 @@ final class JeiCalls extends org.objectweb.asm.commons.Remapper {
             default -> name;
         };
     }
-    @Override public String mapMethodName(String owner,String name,String desc) { return base.mapMethodName(owner,name,desc); }
-    @Override public String mapFieldName(String owner,String name,String desc) { return base.mapFieldName(owner,name,desc); }
-    @Override public String mapInvokeDynamicMethodName(String name,String desc) { return base.mapInvokeDynamicMethodName(name,desc); }
-
     private static boolean scroll(Api api, String owner, String name) {
         return name.equals("handleMouseScrolled") && api.inherits(owner, PREFIX + "gui/inputs/IJeiInputHandler")
                 || name.equals("mouseScrolled") && api.inherits(owner, PREFIX + "gui/inputs/IJeiGuiEventListener");
