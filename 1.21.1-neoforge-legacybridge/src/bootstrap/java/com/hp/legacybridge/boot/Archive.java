@@ -73,6 +73,7 @@ public final class Archive {
                 if (!id.matches("[a-z][a-z0-9_]{1,63}") || Set.of("legacybridge", "neoforge", "forge", "minecraft").contains(id))
                     problems.add("Invalid or reserved ID " + id);
                 if (ids.contains(id)) problems.add("Duplicate ID " + id);
+                if (id.equals("jei")) problems.add("Install JEI for NeoForge 1.21.1 instead of translating the Forge JEI runtime");
                 ids.add(id);
                 String declared = mod.getOrElse("version", jarVersion).replace("$" + "{file.jarVersion}", jarVersion);
                 mod.set("version", declared);
@@ -82,6 +83,12 @@ public final class Archive {
                     String name = dep.getOrElse("modId", "");
                     String range = dep.getOrElse("versionRange", "");
                     boolean required = dep.getOrElse("mandatory", true);
+                    // 只调整明确接受已核对的旧 API 且排斥目标版本的范围。保留依赖的必要性、顺序和物理端。
+                    if (name.equals("jei") && !accepts(range, "19.51.0.418")
+                            && (accepts(range, "15.20.0.134") || accepts(range, "15.74.0.228"))) {
+                        range = "[19.51.0.418,20)";
+                        dep.set("versionRange", range);
+                    }
                     dep.remove("mandatory");
                     if (!dep.contains("type")) dep.set("type", required ? "required" : "optional");
                     if (name.equals("minecraft")) {
