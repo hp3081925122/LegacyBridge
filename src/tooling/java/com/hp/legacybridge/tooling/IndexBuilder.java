@@ -1,6 +1,7 @@
 package com.hp.legacybridge.tooling;
 
 import com.hp.legacybridge.boot.Api;
+import com.hp.legacybridge.boot.ClothConfigTypes;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -26,7 +27,8 @@ public final class IndexBuilder {
                         if (!entry.getName().endsWith(".class")) continue;
                         // 旧渲染器继承的游戏方法和桥接方法需要沿原生父类查找。
                         if (!Api.tracked(entry.getName()) && !entry.getName().startsWith("software/bernie/geckolib/")
-                                && !entry.getName().startsWith("dev/architectury/")) continue;
+                                && !entry.getName().startsWith("dev/architectury/")
+                                && !ClothConfigTypes.indexed(entry.getName())) continue;
                         try (var in = source.getInputStream(entry)) {
                             var reader = new ClassReader(in);
                             index.add(reader.getClassName(), Api.describe(reader, true));

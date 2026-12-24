@@ -12,15 +12,18 @@ final class IntegrationNames extends Remapper {
     private boolean curios;
     private boolean gecko;
     private boolean architectury;
+    private boolean vertexBuffer;
     private byte[] source;
     private Boolean geckoMath;
     IntegrationNames(Names base) { this.base = base; }
     void begin(byte[] source) {
-        jei = jade = curios = gecko = architectury = false;
+        jei = jade = curios = gecko = architectury = vertexBuffer = false;
         this.source = source;
         geckoMath = null;
     }
     @Override public String map(String name) {
+        if (name.equals("me/shedaniel/autoconfig/util/forge/UtilsImpl"))
+            return "me/shedaniel/autoconfig/util/neoforge/UtilsImpl";
         if (name.startsWith(ArchitecturyCalls.ROOT)) {
             architectury = true;
             return ArchitecturyCalls.map(name);
@@ -57,11 +60,14 @@ final class IntegrationNames extends Remapper {
     }
     @Override public String mapMethodName(String owner,String name,String desc) {
         if (name.equals("arch$tab")) architectury = true;
+        if ((name.equals("renderBackBackground") || name.equals("renderScrollBar") || name.equals("fillGradient"))
+                && desc.contains("L" + RenderCalls.V + "BufferBuilder;")) vertexBuffer = true;
         return base.mapMethodName(owner,name,desc);
     }
     @Override public String mapFieldName(String owner,String name,String desc) { return base.mapFieldName(owner,name,desc); }
     @Override public String mapInvokeDynamicMethodName(String name,String desc) { return base.mapInvokeDynamicMethodName(name,desc); }
     void adapt(Api api,ClassNode node,List<MethodNode> generated,Set<String> errors) {
+        if (vertexBuffer) ClothRenderCalls.patch(api, node, generated);
         if (architectury) ArchitecturyCalls.patch(api,node,generated);
         if (jei) JeiCalls.patch(api,node,generated);
         if (jade) JadeCalls.patch(api,node,errors);

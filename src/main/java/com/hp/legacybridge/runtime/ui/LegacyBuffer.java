@@ -12,6 +12,7 @@ public final class LegacyBuffer implements VertexConsumer {
     private static final Map<Tesselator,LegacyBuffer> BATCHES = new WeakHashMap<>();
     private final ByteBufferBuilder memory;
     private BufferBuilder current;
+    private ArrayList<BufferBuilder> cloth;
     private VertexSorting sorting;
     private boolean empty = true;
     private int fallback;
@@ -32,9 +33,17 @@ public final class LegacyBuffer implements VertexConsumer {
         sorting = null;
         empty = true;
     }
+    // 只在进入旧列表回调时借用原生批次，嵌套回调返回后恢复原批次。旧包自己开启的批次优先。
+    public void enterCloth(BufferBuilder batch) {
+        if (cloth == null) cloth = new ArrayList<>(2);
+        cloth.add(batch);
+    }
+    public void exitCloth() { cloth.removeLast(); }
+    public BufferBuilder clothBatch() { return active(); }
     private BufferBuilder active() {
-        if (current == null) throw new IllegalStateException("Buffer is not building");
-        return current;
+        if (current != null) return current;
+        if (cloth != null && !cloth.isEmpty() && cloth.getLast() != null) return cloth.getLast();
+        throw new IllegalStateException("Buffer is not building");
     }
     public boolean building() { return current != null; }
     public void setQuadSorting(VertexSorting order) { sorting = order; }
@@ -45,7 +54,9 @@ public final class LegacyBuffer implements VertexConsumer {
         return data;
     }
     public RenderedBuffer end() {
-        var mesh = active().build();
+        // 外部传入的缓冲区由原生调用方提交，不在旧回调中提前关闭。
+        if (current == null) throw new IllegalStateException("No owned buffer to finish");
+        var mesh = current.build();
         current = null;
         if (sorting != null && mesh != null) mesh.sortQuads(memory,sorting);
         sorting = null;

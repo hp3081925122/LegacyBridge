@@ -80,6 +80,7 @@ public final class Archive {
                 if (!id.matches("[a-z][a-z0-9_]{1,63}") || Set.of("legacybridge", "neoforge", "forge", "minecraft").contains(id))
                     problems.add("Invalid or reserved ID " + id);
                 if (ids.contains(id)) problems.add("Duplicate ID " + id);
+                if (id.equals("cloth_config")) problems.add("Install Cloth Config API for NeoForge 1.21.1 instead of translating the Forge runtime");
                 if (id.equals("architectury")) problems.add("Install Architectury API for NeoForge 1.21.1 instead of translating the Forge runtime");
                 if (id.equals("jei")) problems.add("Install JEI for NeoForge 1.21.1 instead of translating the Forge JEI runtime");
                 if (id.equals("geckolib")) problems.add("Install GeckoLib for NeoForge 1.21.1 instead of translating the Forge GeckoLib runtime");
@@ -87,6 +88,10 @@ public final class Archive {
                 if (id.equals("jade")) problems.add("Install Jade for NeoForge 1.21.1 instead of translating the Forge Jade runtime");
                 ids.add(id);
                 String declared = mod.getOrElse("version", jarVersion).replace("$" + "{file.jarVersion}", jarVersion);
+                // 官方 11.x 文件名不包含游戏版本，且只声明 Forge 45 下限。识别原包后给出明确的替换提示。
+                if (shared && id.equals("cloth_config") && declared.startsWith("11.")
+                        && zip.getEntry("me/shedaniel/autoconfig/util/forge/UtilsImpl.class") != null
+                        && zip.getEntry("me/shedaniel/clothconfig2/api/ConfigBuilder.class") != null) evidence = true;
                 mod.set("version", declared);
                 if (ids.size() == 1) version = declared;
                 List<Config> requirements = doc.getOrElse(List.of("dependencies", id), List.<Config>of());
@@ -95,6 +100,10 @@ public final class Archive {
                     String range = dep.getOrElse("versionRange", "");
                     boolean required = dep.getOrElse("mandatory", true);
                     // 只调整明确接受已核对的旧 API 且排斥目标版本的范围。保留依赖的必要性、顺序和物理端。
+                    if (name.equals("cloth_config") && !accepts(range, "15.0.140") && accepts(range, "11.1.136")) {
+                        range = "[15.0.140,16)";
+                        dep.set("versionRange", range);
+                    }
                     if (name.equals("architectury") && !accepts(range, "13.0.12") && accepts(range, "9.2.14")) {
                         range = "[13.0.12,14)";
                         dep.set("versionRange", range);

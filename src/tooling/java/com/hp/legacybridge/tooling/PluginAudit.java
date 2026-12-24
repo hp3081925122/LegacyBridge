@@ -28,6 +28,10 @@ public final class PluginAudit {
             root = "top/theillusivec4/curios/";
             plugin = "type/capability/ICurioItem";
             marker = null;
+        } else if (target.equals("cloth_config")) {
+            root = "me/shedaniel/";
+            plugin = "clothconfig2/api/ConfigBuilder";
+            marker = null;
         } else if (target.equals("architectury")) {
             root = "dev/architectury/";
             plugin = "platform/Platform";
@@ -37,23 +41,26 @@ public final class PluginAudit {
             plugin = "animatable/GeoAnimatable";
             marker = null;
         } else throw new IllegalArgumentException("Unknown plugin API " + target);
-        api = target.equals("geckolib") || target.equals("architectury") ? root : root + "api/";
+        api = target.equals("geckolib") || target.equals("architectury") || target.equals("cloth_config") ? root : root + "api/";
     }
     private final Api platform = load();
     private final Set<String> unsupported = new TreeSet<>(), internal = new TreeSet<>();
     private static Api load() {
         try { return Api.read(); } catch (IOException e) { throw new UncheckedIOException(e); }
     }
+    private boolean belongs(String owner) {
+        return root.equals("me/shedaniel/") ? ClothConfigTypes.owns(owner) : owner.startsWith(root);
+    }
     private void readTarget(Path target) throws IOException {
         try (var zip = new ZipFile(target.toFile())) {
             for (var e : Collections.list(zip.entries())) {
-                if (e.getName().startsWith(root) && e.getName().endsWith(".class")) platform.addClass(Archive.bytes(zip,e),false);
+                if (belongs(e.getName()) && e.getName().endsWith(".class")) platform.addClass(Archive.bytes(zip,e),false);
             }
         }
         if (platform.type(api + plugin) == null) throw new IOException("Missing target API");
     }
     private void check(String owner,String name,String desc) {
-        if (!owner.startsWith(root)) return;
+        if (!belongs(owner)) return;
         if (platform.link(owner,name,desc) != null) return;
         // 动画队列的部分操作继承自标准库，标准库不在游戏符号索引内。
         if (platform.inherits(owner,"java/util/LinkedList") && Arrays.stream(LinkedList.class.getMethods())
@@ -85,7 +92,7 @@ public final class PluginAudit {
                 else if (i instanceof LdcInsnNode ldc) handle(ldc.cst);
             }
         }
-        if (root.equals("dev/architectury/")) return true;
+        if (root.equals("dev/architectury/") || root.equals("me/shedaniel/")) return true;
         if (root.equals(api)) return node.interfaces.stream().anyMatch(i -> platform.inherits(i,api + plugin))
                 || platform.inherits(node.superName,api + plugin);
         if (marker == null) return platform.inherits(node.name,api + plugin) || node.interfaces.contains(api + plugin)
@@ -103,12 +110,19 @@ public final class PluginAudit {
         internal.clear();
         try (var zip = new ZipFile(path.toFile())) {
             var pending = new ArrayList<byte[]>();
+            boolean cloth = root.equals("me/shedaniel/");
+            if (cloth) {
+                // 配置界面可能使用模组自带的按钮父类，还要应用原包声明的访问转换规则。
+                var input = Archive.inspect(path);
+                if (input != null) tr.inspect(input, zip);
+            }
             for (var e : Collections.list(zip.entries())) {
-                if (!e.getName().endsWith(".class") || e.getName().startsWith(root)) continue;
+                if (!e.getName().endsWith(".class") || belongs(e.getName())) continue;
                 byte[] source = Archive.bytes(zip,e);
-                if (!new String(source,java.nio.charset.StandardCharsets.ISO_8859_1).contains(root)) continue;
-                tr.declare(e.getName(),source);
-                pending.add(source);
+                String constants = new String(source, java.nio.charset.StandardCharsets.ISO_8859_1);
+                boolean referenced = cloth ? ClothConfigTypes.referenced(constants) : constants.contains(root);
+                if (cloth || referenced) tr.declare(e.getName(),source);
+                if (referenced) pending.add(source);
             }
             var translated = pending.stream().map(tr::translate).toList();
             for (var code : translated) {
