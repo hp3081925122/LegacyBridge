@@ -10,9 +10,25 @@ final class IntegrationNames extends Remapper {
     private boolean jei;
     private boolean jade;
     private boolean curios;
+    private boolean gecko;
+    private byte[] source;
+    private Boolean geckoMath;
     IntegrationNames(Names base) { this.base = base; }
-    void begin() { jei = false; jade = false; curios = false; }
+    void begin(byte[] source) {
+        jei = jade = curios = gecko = false;
+        this.source = source;
+        geckoMath = null;
+    }
     @Override public String map(String name) {
+        if (name.startsWith(GeckoCalls.ROOT)) {
+            gecko = true;
+            return GeckoCalls.map(name);
+        }
+        if (name.startsWith(GeckoCalls.MATH)) {
+            // 仅核对引用旧数学库的类，避免干扰独立使用该库的其他前置。
+            if (geckoMath == null) geckoMath = new String(source,java.nio.charset.StandardCharsets.ISO_8859_1).contains(GeckoCalls.ROOT);
+            if (geckoMath) return GeckoCalls.map(name);
+        }
         if (name.startsWith("mezz/jei/")) {
             jei = true;
             return JeiCalls.map(name);
@@ -40,6 +56,7 @@ final class IntegrationNames extends Remapper {
     void adapt(Api api,ClassNode node,List<MethodNode> generated,Set<String> errors) {
         if (jei) JeiCalls.patch(api,node,generated);
         if (jade) JadeCalls.patch(api,node,errors);
+        if (gecko) GeckoCalls.patch(api,node,generated,errors);
         if (curios) CuriosCalls.patch(api,node,generated,errors);
     }
 }

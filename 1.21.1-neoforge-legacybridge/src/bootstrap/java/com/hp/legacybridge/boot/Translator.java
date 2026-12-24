@@ -43,6 +43,7 @@ public final class Translator {
             errors.add("Mismatched or repeated class " + path);
             return;
         }
+        integrations.begin(source);
         api.add(name, Api.describe(reader, true, integrations, errors));
     }
     public byte[] translate(byte[] source) {
@@ -53,7 +54,7 @@ public final class Translator {
             raw.interfaces.add(NEO + "bus/api/ICancellableEvent");
         }
         ClassNode node = new ClassNode();
-        integrations.begin();
+        integrations.begin(source);
         raw.accept(new ClassRemapper(node, integrations));
         node.innerClasses.removeIf(inner -> inner.outerName != null && tracked(inner.outerName)
                 && (!inner.name.startsWith(inner.outerName + "$") || api.type(inner.outerName) == null));

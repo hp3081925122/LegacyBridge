@@ -23,7 +23,9 @@ public final class IndexBuilder {
             } else if (p.toString().endsWith(".jar")) {
                 try (JarFile source = new JarFile(p.toFile(), false)) {
                     for (var entry : Collections.list(source.entries())) {
-                        if (!entry.getName().endsWith(".class") || !Api.tracked(entry.getName())) continue;
+                        if (!entry.getName().endsWith(".class")) continue;
+                        // 旧渲染器继承的游戏方法和桥接方法需要沿原生父类查找。
+                        if (!Api.tracked(entry.getName()) && !entry.getName().startsWith("software/bernie/geckolib/")) continue;
                         try (var in = source.getInputStream(entry)) {
                             var reader = new ClassReader(in);
                             index.add(reader.getClassName(), Api.describe(reader, true));

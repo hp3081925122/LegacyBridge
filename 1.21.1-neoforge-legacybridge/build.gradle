@@ -13,6 +13,10 @@ group = project.mod_group_id
 repositories {
     mavenLocal()
     maven {
+        url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+        content { includeGroup 'software.bernie.geckolib' }
+    }
+    maven {
         url = 'https://maven.theillusivec4.top/'
         content { includeGroup 'top.theillusivec4.curios' }
     }
@@ -80,6 +84,7 @@ dependencies {
     compileOnly "curse.maven:jei-238222:8792638"
     compileOnly "curse.maven:jade-324717:8591319"
     compileOnly "top.theillusivec4.curios:curios-neoforge:9.6.1+1.21.1"
+    compileOnly "software.bernie.geckolib:geckolib-neoforge-1.21.1:4.9.3"
     if (!providers.gradleProperty("minimal").isPresent()) {
     runtimeOnly "curse.maven:jei-238222:8792638"
     // Just Enough Characters 为客户端专用模组，runServer 时自动排除以避免专用服务端加载失败
@@ -88,6 +93,7 @@ dependencies {
     }
     runtimeOnly "curse.maven:jade-324717:8591319"
     runtimeOnly "top.theillusivec4.curios:curios-neoforge:9.6.1+1.21.1"
+    runtimeOnly "software.bernie.geckolib:geckolib-neoforge-1.21.1:4.9.3"
     }
 }
 

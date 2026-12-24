@@ -74,6 +74,7 @@ public final class Archive {
                     problems.add("Invalid or reserved ID " + id);
                 if (ids.contains(id)) problems.add("Duplicate ID " + id);
                 if (id.equals("jei")) problems.add("Install JEI for NeoForge 1.21.1 instead of translating the Forge JEI runtime");
+                if (id.equals("geckolib")) problems.add("Install GeckoLib for NeoForge 1.21.1 instead of translating the Forge GeckoLib runtime");
                 if (id.equals("curios")) problems.add("Install Curios for NeoForge 1.21.1 instead of translating the Forge Curios runtime");
                 if (id.equals("jade")) problems.add("Install Jade for NeoForge 1.21.1 instead of translating the Forge Jade runtime");
                 ids.add(id);
@@ -97,6 +98,11 @@ public final class Archive {
                     }
                     if (name.equals("curios") && !accepts(range,"9.6.1+1.21.1") && accepts(range,"5.14.1+1.20.1")) {
                         range = "[9.6.1,10)";
+                        dep.set("versionRange",range);
+                    }
+                    if (name.equals("geckolib") && !accepts(range,"4.9.3") && !accepts(range,"4.9.4")
+                            && (accepts(range,"4.8.3") || accepts(range,"4.8.6"))) {
+                        range = "[4.9.3,5)";
                         dep.set("versionRange",range);
                     }
                     dep.remove("mandatory");
