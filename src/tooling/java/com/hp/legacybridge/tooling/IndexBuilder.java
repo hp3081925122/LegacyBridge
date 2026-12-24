@@ -67,7 +67,9 @@ public final class IndexBuilder {
                         if ((member.getValue() & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED)) != 0
                                 || index.link(owner, name, member.getKey().substring(fieldName.length())) != null) match = true;
                     }
-                    if (!match) continue;
+                    // 私有字段的类型若发生迁移，访问转换器仍须解析同一字段名；描述符在链接时逐项验证。
+                    var target = index.type(owner);
+                    if (!match && (target == null || target.entries().keySet().stream().noneMatch(k -> k.startsWith(fieldName)))) continue;
                 }
                 index.addName(parts[0], name);
             }

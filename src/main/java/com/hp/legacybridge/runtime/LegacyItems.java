@@ -26,8 +26,8 @@ public final class LegacyItems {
     private LegacyItems() {}
     private static final String EXTRAS = "legacybridge:components";
     private static final String CAPS = "legacybridge:forge_caps";
-    private static final Set<DataComponentType<?>> EXPOSED = Set.of(CUSTOM_DATA,DAMAGE,REPAIR_COST,CUSTOM_MODEL_DATA,CUSTOM_NAME,LORE);
-    private static final Set<String> CONVERT = Set.of("Enchantments","StoredEnchantments","Potion","CustomPotionEffects","CustomPotionColor",
+    private static final Set<DataComponentType<?>> EXPOSED = Set.of(CUSTOM_DATA,DAMAGE,REPAIR_COST,CUSTOM_MODEL_DATA,CUSTOM_NAME,LORE,POTION_CONTENTS);
+    private static final Set<String> CONVERT = Set.of(
             "AttributeModifiers","CanDestroy","CanPlaceOn","HideFlags","BlockEntityTag","BlockStateTag","EntityTag","SkullOwner","pages",
             "Fireworks","Explosion","ChargedProjectiles","Items","Trim","Decorations","map","LodestonePos","Recipes","instrument","Effects");
     private static boolean needsFix(CompoundTag tag) {
@@ -35,13 +35,43 @@ public final class LegacyItems {
         var display = tag.getCompound("display");
         return display.contains("color") || display.contains("MapColor");
     }
+    public static CompoundTag handlerInput(CompoundTag input) {
+        var original = input.getList("Items",Tag.TAG_COMPOUND);
+        CompoundTag copy = null;
+        for (int i=0;i<original.size();i++) {
+            var row = original.getCompound(i);
+            if (!row.contains("Count")) continue;
+            if (copy == null) copy = input.copy();
+            var stack = of(row);
+            if (stack.isEmpty()) continue;
+            var translated = new CompoundTag();
+            translated.putInt("Slot",row.getInt("Slot"));
+            copy.getList("Items",Tag.TAG_COMPOUND).set(i,stack.save(Lookups.provider(),translated));
+        }
+        return copy == null ? input : copy;
+    }
+    public static CompoundTag handlerOutput(CompoundTag data) {
+        var entries = data.getList("Items",Tag.TAG_COMPOUND);
+        for (int i=0;i<entries.size();i++) {
+            var row = entries.getCompound(i);
+            if (row.contains("Count")) continue;
+            var stack = ItemStack.parseOptional(Lookups.provider(),row);
+            if (stack.isEmpty()) continue;
+            var translated = new CompoundTag();
+            translated.putInt("Slot",row.getInt("Slot"));
+            entries.set(i,save(stack,translated));
+        }
+        return data;
+    }
     public static CompoundTag serializeNBT(ItemStack stack) { return save(stack,new CompoundTag()); }
     public static void deserializeNBT(ItemStack stack, CompoundTag input) {
         var loaded = of(input);
         Stacks.setTag(stack, Stacks.getTag(loaded));
         stack.applyComponents(loaded.getComponentsPatch());
+        if (input.contains("ForgeCaps",Tag.TAG_COMPOUND)) com.hp.legacybridge.runtime.cap.CapabilitiesBridge.reload(stack,input.getCompound("ForgeCaps"));
     }
     public static CompoundTag save(ItemStack stack, CompoundTag out) {
+        com.hp.legacybridge.runtime.cap.CapabilitiesBridge.sync(stack);
         var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
         out.putString("id", id.toString());
         out.putByte("Count", (byte)stack.getCount());
@@ -69,7 +99,11 @@ public final class LegacyItems {
         if (in.isEmpty()) return ItemStack.EMPTY;
         if (!in.contains("Count") && (in.contains("count") || in.contains("components")))
             return ItemStack.parseOptional(Lookups.provider(),in);
-        var id = ResourceLocation.tryParse(in.getString("id"));
+        var id = ResourceLocation.tryParse(switch (in.getString("id")) {
+            case "minecraft:scute", "scute" -> "minecraft:turtle_scute";
+            case "minecraft:grass", "grass" -> "minecraft:short_grass";
+            default -> in.getString("id");
+        });
         int amount = in.getInt("Count");
         if (id == null || amount <= 0 || !BuiltInRegistries.ITEM.containsKey(id)) return ItemStack.EMPTY;
         ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(id),amount);

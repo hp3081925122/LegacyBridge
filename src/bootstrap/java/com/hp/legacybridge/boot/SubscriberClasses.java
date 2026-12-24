@@ -25,13 +25,11 @@ final class SubscriberClasses {
             if ((method.access & ACC_STATIC) == 0) instance = true;
             else statics.add(method);
         }
-        if (statics.isEmpty()) {
-            // 主类的实例由加载器构造。它没有自动注册的静态方法，手动注册仍然保留。
-            if (auto != null && (mod != null || source.methods.stream().noneMatch(m -> m.name.equals("<clinit>"))))
-                source.visibleAnnotations.remove(auto);
+        if (statics.isEmpty() && (auto == null || mod != null || source.methods.stream().noneMatch(m -> m.name.equals("<clinit>")))) {
+            if (auto != null) source.visibleAnnotations.remove(auto);
             return null;
         }
-        if (!instance) return null;
+        if (!instance && !statics.isEmpty()) return null;
         var out = new ClassNode();
         out.visit(source.version, ACC_PUBLIC | ACC_FINAL | ACC_SUPER, source.name + "$LegacyBridgeStaticEvents", null, "java/lang/Object", null);
         if (auto != null) {
@@ -51,6 +49,16 @@ final class SubscriberClasses {
         init.instructions.add(new MethodInsnNode(INVOKESTATIC,source.name,trigger.name,trigger.desc,(source.access & ACC_INTERFACE) != 0));
         init.instructions.add(new InsnNode(RETURN));
         out.methods.add(init);
+        // 旧加载器允许仅靠静态初始化器注册配置。保留自动扫描时刻和物理端限制，构造事件负责记录初始化结果。
+        if (statics.isEmpty()) {
+            var trace = new MethodNode(ACC_PUBLIC | ACC_STATIC,"legacybridge$traceInitialization",
+                    "(L" + NEO + "fml/event/lifecycle/FMLConstructModEvent;)V",null,null);
+            trace.visibleAnnotations = new ArrayList<>(List.of(new AnnotationNode("L" + SUBSCRIBE + ";")));
+            trace.instructions.add(new LdcInsnNode(source.name));
+            trace.instructions.add(new MethodInsnNode(INVOKESTATIC,LIB + "Loading","recordInitialization","(Ljava/lang/String;)V",false));
+            trace.instructions.add(new InsnNode(RETURN));
+            out.methods.add(trace);
+        }
         for (var original : statics) {
             var annotation = annotation(original.visibleAnnotations,SUBSCRIBE);
             original.visibleAnnotations.remove(annotation);

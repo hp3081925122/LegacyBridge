@@ -147,6 +147,18 @@ sourceSets {
     }
 }
 
+// 不跨模块引用发现层类，避免模块拆包或客户端初始化。
+def runtimeTagRoutes = tasks.register('runtimeTagRoutes', Sync) {
+    from('src/bootstrap/java/com/hp/legacybridge/boot') {
+        include 'TagRoutes.java'
+        filter { line -> line.replace('package com.hp.legacybridge.boot;', 'package com.hp.legacybridge.runtime;') }
+        into 'com/hp/legacybridge/runtime'
+    }
+    filteringCharset = 'UTF-8'
+    into layout.buildDirectory.dir('generated/sources/legacyTags')
+}
+sourceSets.main.java.srcDir(runtimeTagRoutes)
+
 tasks.named('jar', Jar) {
     archiveClassifier = "runtime"
     manifest { attributes('Automatic-Module-Name': 'com.hp.legacybridge.runtime', 'Implementation-Version': project.version) }

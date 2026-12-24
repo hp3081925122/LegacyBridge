@@ -17,9 +17,15 @@ public final class Modifiers {
     private Modifiers() {}
     public static final UUID BASE_ATTACK_DAMAGE_UUID = UUID.fromString("cb3f55d3-645c-4f38-a497-9c13a33db5cf");
     public static final UUID BASE_ATTACK_SPEED_UUID = UUID.fromString("fa233e1c-4180-4865-b01b-bcce9785aca3");
+    private static final Map<ResourceLocation,UUID> ARMOR = Map.of(
+            ResourceLocation.withDefaultNamespace("armor.boots"),UUID.fromString("845db27c-c624-495f-8c9f-6020a9a58b6b"),
+            ResourceLocation.withDefaultNamespace("armor.leggings"),UUID.fromString("d8499b04-0e66-4726-ab29-64469d734e0d"),
+            ResourceLocation.withDefaultNamespace("armor.chestplate"),UUID.fromString("9f3d476d-c118-4544-8365-64846904b48e"),
+            ResourceLocation.withDefaultNamespace("armor.helmet"),UUID.fromString("2ad3f246-fee1-4e67-b886-69fd380bb150"));
     private static final Map<UUID,ResourceLocation> NATIVE = new ConcurrentHashMap<>();
     private static final Map<AttributeModifier,Supplier<String>> LABELS = new MapMaker().weakKeys().makeMap();
     static {
+        ARMOR.forEach((key,uuid) -> NATIVE.put(uuid,key));
         NATIVE.put(BASE_ATTACK_DAMAGE_UUID, Item.BASE_ATTACK_DAMAGE_ID);
         NATIVE.put(BASE_ATTACK_SPEED_UUID, Item.BASE_ATTACK_SPEED_ID);
     }
@@ -28,6 +34,8 @@ public final class Modifiers {
         return known != null ? known : ResourceLocation.fromNamespaceAndPath("legacybridge", "uuid/" + uuid);
     }
     public static UUID uuid(ResourceLocation id) {
+        UUID armor = ARMOR.get(id);
+        if (armor != null) return armor;
         if (Item.BASE_ATTACK_DAMAGE_ID.equals(id)) return BASE_ATTACK_DAMAGE_UUID;
         if (Item.BASE_ATTACK_SPEED_ID.equals(id)) return BASE_ATTACK_SPEED_UUID;
         if (id.getNamespace().equals("legacybridge") && id.getPath().startsWith("uuid/")) {

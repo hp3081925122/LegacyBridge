@@ -18,6 +18,10 @@ public final class Discovery implements IModFileCandidateLocator {
     @Override public int getPriority() { return HIGHEST_SYSTEM_PRIORITY + 10; }
     @Override public void findCandidates(ILaunchContext context, IDiscoveryPipeline pipeline) {
         Path mods = FMLPaths.MODSDIR.get();
+        var active = new TreeSet<String>();
+        var accepted = new TreeSet<String>();
+        System.clearProperty("legacybridge.internal.mods");
+        System.clearProperty("legacybridge.internal.hooks");
         try {
             if (!FMLLoader.versionInfo().mcVersion().equals("1.21.1"))
                 throw new IOException("This LegacyBridge build requires Minecraft 1.21.1");
@@ -61,40 +65,58 @@ public final class Discovery implements IModFileCandidateLocator {
                 }
                 LOG.info("LegacyBridge found {} selected 1.20.1 Forge archives in {}", inputs.size(), mods);
                 if (inputs.isEmpty()) return;
-                var api = Api.read();
-                for (var input : inputs) {
-                    Path source = input.file();
-                    long start = System.nanoTime();
-                    try {
-                        var nested = nestedSession.root();
-                        var stage = Stage.build(input, api, session, nested);
-                        for (var line : nested.report) report.println("JIJ " + input.label() + " " + line);
-                        if (!stage.errors().isEmpty()) {
-                            report.println("REJECT " + input.label() + " " + source);
-                            for (var problem : stage.errors()) report.println("  " + problem + " @ " + stage.locations().getOrDefault(problem, "-"));
-                            String detail = input.label() + " (" + stage.errors().size() + ") " + stage.errors().iterator().next();
-                            LOG.error("LegacyBridge rejected {}. Full report: {}", detail, reportPath);
-                            pipeline.addIssue(ModLoadingIssue.error("LegacyBridge rejected {0}. See .legacybridge/latest.txt", detail).withAffectedPath(source));
-                            continue;
-                        }
-                        var view = stage.open();
-                        if (!context.addLocated(source)) {
-                            view.close();
-                            throw new IOException("A different locator already claimed " + source);
-                        }
-                        if (pipeline.addJarContent(view, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR).isEmpty()) {
-                            view.close();
-                            throw new IOException("NeoForge rejected the translated view");
-                        }
-                        long elapsed = (System.nanoTime() - start) / 1_000_000L;
-                        report.printf("ACCEPT %s %s classes=%d resources=%d time=%dms %s%n",
-                                input.label(), input.version(), stage.classes(), stage.resources(), elapsed, source.getFileName());
-                        LOG.info("LegacyBridge submitted {} {} ({} classes, {} resources, {} ms) to NeoForge",
-                                input.label(), input.version(), stage.classes(), stage.resources(), elapsed);
-                    } catch (Exception | LinkageError ex) {
-                        report.println("ERROR " + source + " " + ex);
-                        fail(pipeline, source, ex);
-                    } finally { report.flush(); }
+                try (var catalog=new ClassCatalog(Api.read())) {
+                    if (inputs.size()>1) for (var input:inputs) {
+                        try { catalog.index(input); }
+                        catch (IOException ex) { report.println("INDEX ERROR "+input.file()+" "+ex); }
+                    }
+                    var api=catalog.shared();
+                    for (var input : inputs) {
+                        Path source = input.file();
+                        long start = System.nanoTime();
+                        try {
+                            var nested = nestedSession.root();
+                            var stage = Stage.build(input, api, session, nested);
+                            for (var line : nested.report) report.println("JIJ " + input.label() + " " + line);
+                            stage.locations().forEach((key,detail) -> {
+                                if (key.startsWith("DATAGEN ")) report.println(key + " " + detail);
+                            });
+                            if (!stage.errors().isEmpty()) {
+                                report.println("REJECT " + input.label() + " " + source);
+                                for (var problem : stage.errors()) report.println("  " + problem + " @ " + stage.locations().getOrDefault(problem, "-"));
+                                String detail = input.label() + " (" + stage.errors().size() + ") " + stage.errors().iterator().next();
+                                LOG.error("LegacyBridge rejected {}. Full report: {}", detail, reportPath);
+                                pipeline.addIssue(ModLoadingIssue.error("LegacyBridge rejected {0}. See .legacybridge/latest.txt", detail).withAffectedPath(source));
+                                continue;
+                            }
+                            var view = stage.open();
+                            if (!context.addLocated(source)) {
+                                view.close();
+                                throw new IOException("A different locator already claimed " + source);
+                            }
+                            if (pipeline.addJarContent(view, ModFileDiscoveryAttributes.DEFAULT, IncompatibleFileReporting.ERROR).isEmpty()) {
+                                view.close();
+                                throw new IOException("NeoForge rejected the translated view");
+                            }
+                            accepted.addAll(input.ids());
+                            accepted.addAll(nested.ids);
+                            System.setProperty("legacybridge.internal.mods", String.join(",",accepted));
+                            if (active.addAll(stage.features())) {
+                                System.setProperty("legacybridge.internal.hooks", String.join(",",active));
+                                LOG.info("LegacyBridge enabled runtime hooks: {}",active);
+                                report.println("HOOKS " + String.join(",",active));
+                            }
+                            long elapsed = (System.nanoTime() - start) / 1_000_000L;
+                            report.printf("ACCEPT %s %s classes=%d resources=%d time=%dms %s%n",
+                                    input.label(), input.version(), stage.classes(), stage.resources(), elapsed, source.getFileName());
+                            LOG.info("LegacyBridge submitted {} {} ({} classes, {} resources, {} ms) to NeoForge",
+                                    input.label(), input.version(), stage.classes(), stage.resources(), elapsed);
+                        } catch (Exception | LinkageError ex) {
+                            report.println("ERROR " + source + " " + ex);
+                            fail(pipeline, source, ex);
+                        } finally { report.flush(); }
+                    }
+                    report.printf("CROSS_ARCHIVE resolved=%d ambiguous=%d%n",catalog.resolved(),catalog.conflicts());
                 }
             }
         } catch (Exception | LinkageError ex) { fail(pipeline, mods, ex); }

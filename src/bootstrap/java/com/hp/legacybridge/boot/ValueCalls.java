@@ -13,7 +13,8 @@ import static org.objectweb.asm.Opcodes.*;
 final class ValueCalls {
     private static final String BOX = "L" + HOLDER + ";";
     private static final String REF = "L" + HOLDER + "$Reference;";
-    private static final Set<String> VALUES = Set.of("L" + MC + "world/effect/MobEffect;",
+    private static final String ENCHANTMENT = "L" + MAGIC + ";";
+    private static final Set<String> VALUES = Set.of(ENCHANTMENT,"L" + MC + "world/effect/MobEffect;",
             "L" + MC + "world/entity/ai/attributes/Attribute;", "L" + MC + "world/level/gameevent/GameEvent;",
             "L" + MC + "sounds/SoundEvent;", "L" + MC + "world/item/alchemy/Potion;");
     private final Api api;
@@ -21,14 +22,22 @@ final class ValueCalls {
 
     private static void unwrap(InsnList list, AbstractInsnNode after, String desc) {
         var out = new InsnList();
-        out.add(direct(LIB + "References", "value", "(" + BOX + ")Ljava/lang/Object;"));
-        out.add(new TypeInsnNode(CHECKCAST, Type.getType(desc).getInternalName()));
+        if (desc.equals(ENCHANTMENT)) out.add(direct(MAGIC,"of","(" + BOX + ")" + ENCHANTMENT));
+        else {
+            out.add(direct(LIB + "References", "value", "(" + BOX + ")Ljava/lang/Object;"));
+            out.add(new TypeInsnNode(CHECKCAST, Type.getType(desc).getInternalName()));
+        }
         list.insert(after, out);
     }
 
     boolean field(InsnList list, FieldInsnNode field) {
         if (field.getOpcode() != GETSTATIC && field.getOpcode() != GETFIELD) return false;
         if (!VALUES.contains(field.desc) || !tracked(field.owner) || api.link(field.owner,field.name,field.desc) != null) return false;
+        if (field.owner.equals(ENCH + "s") && field.desc.equals(ENCHANTMENT)) {
+            field.desc = "L" + KEY + ";";
+            list.insert(field,direct(MAGIC,"of","(" + field.desc + ")" + ENCHANTMENT));
+            return true;
+        }
         for (String desc : List.of(BOX, REF)) {
             var target = api.link(field.owner,field.name,desc);
             if (target == null || target.isStatic() != (field.getOpcode() == GETSTATIC)) continue;
@@ -74,7 +83,7 @@ final class ValueCalls {
             for (int i = first; i < args.length; i++) {
                 if (i > first) pre.add(new VarInsnNode(args[i].getOpcode(ILOAD),slots[i]));
                 String arg = args[i].getDescriptor();
-                if (VALUES.contains(arg)) pre.add(direct(LIB + "References", "wrap", "(" + arg + ")" + BOX));
+                if (VALUES.contains(arg)) pre.add(direct(LIB + (arg.equals(ENCHANTMENT) ? "EnchantmentsCompat" : "References"), "wrap", "(" + arg + ")" + BOX));
             }
             body.instructions.insertBefore(call, pre);
         }

@@ -27,6 +27,32 @@ final class InjectionPoints {
         for (var a : annotations) if (a.desc.equals(MIXIN + name + ";")) return true;
         return false;
     }
+    private static boolean explicitMapping(Object value) {
+        if (value instanceof List<?> list) return list.stream().anyMatch(InjectionPoints::explicitMapping);
+        if (!(value instanceof AnnotationNode annotation) || annotation.values == null) return false;
+        for (int i=0;i<annotation.values.size();i+=2) {
+            if ("remap".equals(annotation.values.get(i)) && Boolean.TRUE.equals(annotation.values.get(i+1))) return true;
+            if (explicitMapping(annotation.values.get(i+1))) return true;
+        }
+        return false;
+    }
+    // 仅当整个混入明确禁用重映射，且没有方法或注入点单独启用时，允许省略引用映射表。
+    static boolean independent(byte[] code) {
+        var node = new ClassNode();
+        new org.objectweb.asm.ClassReader(code).accept(node,org.objectweb.asm.ClassReader.SKIP_CODE
+                | org.objectweb.asm.ClassReader.SKIP_FRAMES | org.objectweb.asm.ClassReader.SKIP_DEBUG);
+        var annotations = combine(node.visibleAnnotations,node.invisibleAnnotations);
+        boolean disabled = false;
+        for (var a : annotations) {
+            if (!a.desc.equals(MIXIN + "Mixin;") || a.values == null) continue;
+            for (int i=0;i<a.values.size();i+=2)
+                if ("remap".equals(a.values.get(i)) && Boolean.FALSE.equals(a.values.get(i+1))) disabled = true;
+        }
+        if (!disabled || explicitMapping(annotations)) return false;
+        for (var m : node.methods) if (explicitMapping(combine(m.visibleAnnotations,m.invisibleAnnotations))) return false;
+        for (var f : node.fields) if (explicitMapping(combine(f.visibleAnnotations,f.invisibleAnnotations))) return false;
+        return true;
+    }
     static boolean present(ClassNode node) {
         return has(combine(node.visibleAnnotations, node.invisibleAnnotations), "Mixin");
     }

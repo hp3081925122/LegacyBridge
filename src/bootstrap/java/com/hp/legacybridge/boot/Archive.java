@@ -65,6 +65,9 @@ public final class Archive {
             var deps = new ArrayList<String>();
             boolean evidence = embeddedVersion != null || path.getFileName().toString().matches(".*(?<![0-9])1[.]20[.]1(?![0-9]).*") || loading.matches(".*\\b47\\b.*");
             boolean otherVersion = false;
+            // 兼容将 1.20 与 1.20.1 合并发布的旧包。明确指向更新小版本的文件仍需原有强证据。
+            boolean shared = !path.getFileName().toString().matches(".*(?<![0-9])1[.]20[.][2-9](?![0-9]).*");
+            boolean series20 = false;
             Manifest manifest = new Manifest();
             var me = zip.getEntry("META-INF/MANIFEST.MF");
             if (me != null) manifest.read(new ByteArrayInputStream(bytes(zip, me)));
@@ -113,6 +116,7 @@ public final class Archive {
                     if (!dep.contains("type")) dep.set("type", required ? "required" : "optional");
                     if (name.equals("minecraft")) {
                         otherVersion |= !accepts(range, GAME);
+                        series20 |= range.trim().matches("^[\\[(]?1[.]20(?:[.]0)?(?:[,\\])].*|$)");
                         evidence |= range.matches(".*\\b1\\.20\\.1\\b.*");
                         dep.set("versionRange", "[1.21.1,)");
                     } else if (name.equals("forge")) {
@@ -125,7 +129,7 @@ public final class Archive {
                     }
                 }
             }
-            if (otherVersion || !evidence || ids.isEmpty()) return null;
+            if (otherVersion || !(evidence || shared && series20) || ids.isEmpty()) return null;
             if (!Set.of("javafml", "lowcodefml").contains(language)) problems.add("Language provider " + language);
             if (!accepts(loading, LOADER)) problems.add("Language range " + loading);
             doc.set("loaderVersion", "[4,)");
@@ -160,7 +164,19 @@ public final class Archive {
                 throw new IOException("Invalid archive path: " + name);
             if (!names.add(name)) throw new IOException("Repeated archive path: " + name);
             if (entry.isDirectory()) continue;
-            if (name.startsWith("META-INF/services/") && !name.endsWith(".txt")) issues.add("Service " + name.substring(18));
+            if (name.startsWith("META-INF/services/") && !name.endsWith(".txt")) {
+                String service = name.substring(18);
+                String type = service.replace('.','/');
+                boolean local = zip.getEntry(type + ".class") != null && !Api.tracked(type)
+                        && !type.startsWith("cpw/") && !type.startsWith("org/spongepowered/") && !type.startsWith("java/");
+                if (local) {
+                    for (var row : text(zip,entry).split("\\R")) {
+                        String implementation = row.split("#",2)[0].trim();
+                        if (!implementation.isEmpty() && zip.getEntry(implementation.replace('.','/') + ".class") == null) local = false;
+                    }
+                }
+                if (!local) issues.add("Service " + service);
+            }
             if (name.endsWith(".class")) {
                 if (Api.tracked(name) || name.startsWith("java/") || name.startsWith("org/objectweb/asm/"))
                     issues.add("Embedded platform classes: " + name.split("/")[0]);

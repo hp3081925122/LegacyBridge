@@ -11,6 +11,11 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 
 public final class Holders {
     private Holders() {}
+    public static <T> LegacyTags.Manager<T> tags(Registry<T> registry) { return LegacyTags.manager(registry); }
+    public static <T> net.minecraft.tags.TagKey<T> create(ResourceKey<? extends Registry<T>> registry, ResourceLocation name) {
+        if (name.getNamespace().equals("forge")) name = ResourceLocation.parse(TagRoutes.tag(name.toString()));
+        return net.minecraft.tags.TagKey.create(registry, name);
+    }
     public static ResourceLocation getRegistryName(Registry<?> registry) { return registry.key().location(); }
     public static <T> Collection<T> getValues(Registry<T> registry) {
         return Collections.unmodifiableCollection(new AbstractCollection<>() {

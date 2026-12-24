@@ -14,6 +14,7 @@ import static com.hp.legacybridge.boot.Api.*;
 /** 按加载器声明转换访问规则、注入配置和嵌套依赖。只对本次候选的符号视图生效。 */
 final class Extensions {
     private static final String AT = "META-INF/accesstransformer.cfg";
+    private String widgetFile=AT;
     private static final String JIJ = "META-INF/jarjar/metadata.json";
     private final Api api;
     private final Names names;
@@ -34,11 +35,25 @@ final class Extensions {
     void read(Archive.Input input, ZipFile zip) throws IOException {
         Config config = new TomlParser().parse(input.metadata());
         List<Config> rules = config.getOrElse("accessTransformers", List.<Config>of());
+        if (!rules.isEmpty()) widgetFile=rules.getFirst().getOrElse("file",AT);
         if (rules.isEmpty() && zip.getEntry(AT) != null) access(zip, AT);
         for (Config rule : rules) access(zip, rule.getOrElse("file", AT));
         for (Config declaration : config.getOrElse("mixins", List.<Config>of()))
             mixin(zip, declaration.getOrElse("config", ""));
         if (zip.getEntry(JIJ) != null) nested(zip);
+    }
+    void allowWidgetOverride(String member) {
+        if (!member.equals("render"+WidgetCalls.RENDER_DESC)) return;
+        var owner=WidgetCalls.WIDGET;
+        var type=api.type(owner);
+        if (type==null || (type.entries().getOrDefault(member,0)&Opcodes.ACC_FINAL)==0) return;
+        var methods=new HashMap<>(type.entries());
+        methods.put(member,change(methods.get(member),"public-f"));
+        api.add(owner,new Shape(type.flags(),type.parents(),methods));
+        String previous=new String(overlay.getOrDefault(widgetFile,new byte[0]),StandardCharsets.UTF_8);
+        String rule="public-f "+owner.replace('/','.')+" "+member+"\n";
+        overlay.put(widgetFile,(previous+rule).getBytes(StandardCharsets.UTF_8));
+        names.features.add("WidgetRender");
     }
     private static int change(int existing, String change) {
         int desired = change.startsWith("public") ? Opcodes.ACC_PUBLIC : Opcodes.ACC_PROTECTED;
@@ -73,6 +88,7 @@ final class Extensions {
                 }
                 member = paren == -1 ? api.rename(raw) :
                         names.mapMethodName(owner, raw.substring(0, paren), raw.substring(paren)) + names.mapMethodDesc(raw.substring(paren));
+                if (owner.equals(LootCalls.BUILT) && member.equals("register"+LootCalls.REGISTER)) member="register"+LootCalls.NOW;
                 if (member.startsWith("m_") || member.startsWith("f_")) {
                     errors.add("Unresolved access rule " + rule); continue;
                 }
@@ -121,7 +137,19 @@ final class Extensions {
         if (!config.has("refmap")) return;
         String refmap = config.get("refmap").getAsString();
         if (zip.getEntry(refmap) == null) {
-            errors.add("Missing refmap " + refmap);
+            boolean independent = !config.has("plugin");
+            for (String section : List.of("mixins","client","server")) {
+                if (!config.has(section)) continue;
+                for (var child : config.getAsJsonArray(section)) {
+                    var entry = zip.getEntry(packageName + child.getAsString().replace('.', '/') + ".class");
+                    if (entry == null || !InjectionPoints.independent(Archive.bytes(zip,entry))) independent = false;
+                }
+            }
+            if (!independent) errors.add("Missing refmap " + refmap);
+            else {
+                config.remove("refmap");
+                overlay.put(path, config.toString().getBytes(StandardCharsets.UTF_8));
+            }
             return;
         }
         var refs = JsonParser.parseString(entry(zip, refmap)).getAsJsonObject();
@@ -155,10 +183,7 @@ final class Extensions {
             }
             if (name.equals("io.github.llamalad7:mixinextras-forge")) {
                 String range = item.getAsJsonObject("version").get("range").getAsString();
-                try {
-                    String supplied = com.llamalad7.mixinextras.MixinExtrasBootstrap.getVersion();
-                    if (!Archive.accepts(range, supplied)) errors.add("MixinExtras " + range + " does not accept " + supplied);
-                } catch (LinkageError missing) { errors.add("Cannot establish host MixinExtras version " + range); }
+                NestedArchives.require(overlay, range);
                 hidden.add(path);
                 continue;
             }

@@ -23,6 +23,7 @@ public final class VerifyView {
             byte[] before = digest(jar);
             var info = Objects.requireNonNull(Archive.inspect(jar), "No legacy metadata " + jar);
             var stage = Stage.build(info, api, dir);
+            if (!stage.features().isEmpty()) System.out.println("Hooks "+stage.features());
             if (!stage.errors().isEmpty()) throw new IOException("Rejected " + info.label() + " " + stage.errors().stream().limit(12).toList());
             var union = SecureJar.from(stage.open());
             try (var source = new ZipFile(jar.toFile()); var generated = new ZipFile(stage.overlay().toFile())) {

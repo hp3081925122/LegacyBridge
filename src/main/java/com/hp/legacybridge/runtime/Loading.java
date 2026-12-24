@@ -2,6 +2,12 @@ package com.hp.legacybridge.runtime;
 
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.level.ItemLike;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import java.lang.reflect.Modifier;
 import net.jodah.typetools.TypeResolver;
 import net.neoforged.bus.api.EventPriority;
@@ -21,6 +27,24 @@ public final class Loading {
     private Loading(ModContainer container) { this.container = container; }
     public static Loading get() {
         return new Loading(ModLoadingContext.get().getActiveContainer());
+    }
+    public void registerConfig(ModConfig.Type type, IConfigSpec spec) { container.registerConfig(type,spec); }
+    public void registerConfig(ModConfig.Type type, IConfigSpec spec,String file) { container.registerConfig(type,spec,file); }
+    public net.neoforged.fml.javafmlmod.FMLModContainer getContainer() {
+        return (net.neoforged.fml.javafmlmod.FMLModContainer)container;
+    }
+    public <T extends net.neoforged.fml.IExtensionPoint> void registerExtensionPoint(Class<T> type, Supplier<T> extension) {
+        if (type.getName().equals("com.hp.legacybridge.runtime.ui.ConfigFactory")) ClientPoints.register(container,extension);
+        container.registerExtensionPoint(type,extension);
+    }
+    public static <T> void register(RegisterEvent.RegisterHelper<T> helper,String id,T value) {
+        helper.register(ResourceLocation.fromNamespaceAndPath(ModLoadingContext.get().getActiveNamespace(),id),value);
+    }
+    public static void accept(BuildCreativeModeTabContentsEvent event,Supplier<? extends ItemLike> entry) {
+        event.accept(entry.get());
+    }
+    public static void accept(BuildCreativeModeTabContentsEvent event,Supplier<? extends ItemLike> entry,CreativeModeTab.TabVisibility visibility) {
+        event.accept(entry.get(),visibility);
     }
     public IEventBus getModEventBus() {
         return Objects.requireNonNull(container.getEventBus(), "Missing mod event bus for " + container.getModId());
@@ -54,6 +78,9 @@ public final class Loading {
             return type;
         }
     };
+    public static void recordInitialization(String type) {
+        LoggerFactory.getLogger("LegacyBridge").debug("Initialized legacy subscriber with static initializer only: {}",type);
+    }
     public static void unregister(IEventBus bus, Object target) {
         bus.unregister(target instanceof Class<?> type ? STATIC_LISTENERS.get(type) : target);
     }

@@ -33,8 +33,10 @@ public final class Channel {
             throw new IllegalArgumentException("Invalid or duplicate message " + name + "/" + id + " " + type);
         if (direction.isPresent() && direction.get() != Direction.PLAY_TO_CLIENT && direction.get() != Direction.PLAY_TO_SERVER)
             throw new IllegalArgumentException("Login packet needs a configuration adapter " + name + "/" + id);
-        var handler = new MessageHandler<>(id, type, Objects.requireNonNull(writer), Objects.requireNonNull(reader),
-                Objects.requireNonNull(consumer), direction.orElse(null));
+        // 单向通道的发送端可以只注册写入器，接收端可以省略写入器。
+        if (writer == null && (reader == null || consumer == null))
+            throw new IllegalArgumentException("No usable message direction " + name + "/" + id);
+        var handler = new MessageHandler<>(id,type,writer,reader,consumer,direction.orElse(null));
         classes.put(type, handler);
         handlers.put(id, handler);
         return handler;
@@ -43,6 +45,8 @@ public final class Channel {
         var handler = handlers.get(id);
         if (handler == null) throw new IllegalArgumentException("Unknown message " + name + "/" + id);
         handler.check(direction);
+        if (handler.decoder() == null || handler.consumer() == null)
+            throw new IllegalArgumentException("Message is send-only on this side " + name + "/" + id);
         return handler;
     }
     private MessageHandler<?> outbound(Object message) {

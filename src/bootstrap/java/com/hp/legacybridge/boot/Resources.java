@@ -16,30 +16,8 @@ public final class Resources {
             "game_events", "game_event", "functions", "function", "enchantments", "enchantment");
     private static final Set<String> STANDARD = Set.of("crafting_shapeless", "crafting_shaped", "smelting", "blasting",
             "smoking", "campfire_cooking", "stonecutting", "smithing_transform");
-    private static final Map<String,String> CONVENTIONS = Map.ofEntries(
-            Map.entry("string","strings"), Map.entry("leather","leathers"), Map.entry("slimeballs","slime_balls"),
-            Map.entry("gunpowder","gunpowders"), Map.entry("ender_pearls","ender_pearls"), Map.entry("gravel","gravels"),
-            Map.entry("stone","stones"), Map.entry("glass","glass_blocks"), Map.entry("glass/colorless","glass_blocks/colorless"),
-            Map.entry("glass/tinted","glass_blocks/tinted"), Map.entry("sand","sands"), Map.entry("sand/colorless","sands/colorless"),
-            Map.entry("sand/red","sands/red"), Map.entry("sandstone","sandstone/blocks"), Map.entry("netherrack","netherracks"),
-            Map.entry("end_stones","end_stones"), Map.entry("bones","bones"), Map.entry("cobblestone","cobblestones"),
-            Map.entry("tools/bows","tools/bow"), Map.entry("tools/crossbows","tools/crossbow"),
-            Map.entry("tools/fishing_rods","tools/fishing_rod"), Map.entry("tools/shears","tools/shear"),
-            Map.entry("tools/shields","tools/shield"), Map.entry("tools/tridents","tools/spear"));
     private Resources() {}
-    public static String tag(String id) {
-        boolean ref = id.startsWith("#");
-        String key = ref ? id.substring(1) : id;
-        if (!key.startsWith("forge:")) return id;
-        String name = key.substring(6);
-        String dest;
-        if (name.startsWith("tools/") && Set.of("swords","pickaxes","axes","hoes","shovels").contains(name.substring(6)))
-            dest = "minecraft:" + name.substring(6);
-        else if (name.equals("enchanting_fuels")) dest = "neoforge:enchanting_fuels";
-        else if (name.startsWith("cobblestone/")) dest = "c:cobblestones/" + name.substring(12);
-        else dest = "c:" + CONVENTIONS.getOrDefault(name, name);
-        return (ref ? "#" : "") + dest;
-    }
+    public static String tag(String id) { return TagRoutes.tag(id); }
     public static String path(String input) {
         if (!input.startsWith("data/")) return input;
         String[] parts = input.split("/", 5);
@@ -56,14 +34,30 @@ public final class Resources {
         return String.join("/", parts);
     }
     public static boolean candidate(String name) {
-        return name.equals("pack.mcmeta") || name.startsWith("data/") && name.endsWith(".json")
-                || name.startsWith("assets/") && name.contains("/models/") && name.endsWith(".json");
+        if (name.equals("pack.mcmeta")) return true;
+        if (!name.endsWith(".json")) return false;
+        if (name.startsWith("assets/")) return name.contains("/models/");
+        if (!name.startsWith("data/")) return false;
+        // 其他模组的自定义数据目录由对应的加载器解释，不能假设都是原版格式。
+        var route=name.split("/",4);
+        if (route.length!=4) return false;
+        String kind=DATA.getOrDefault(route[2],route[2]);
+        return switch (kind) {
+            case "recipe","advancement","loot_table","item_modifier","predicate","tags","worldgen",
+                 "loot_modifiers","data_maps","neoforge","dimension","dimension_type","damage_type","trim_material",
+                 "trim_pattern","chat_type","banner_pattern","painting_variant","instrument","jukebox_song","enchantment" -> true;
+            default -> false;
+        };
     }
     public static byte[] convert(String name, String content, Set<String> problems) {
         if (name.startsWith("assets/") && !content.contains("forge:")) return null;
         JsonElement parsed;
         try { parsed = JsonParser.parseString(content); }
         catch (JsonParseException ex) { problems.add("Invalid JSON " + name + ": " + ex.getMessage()); return null; }
+        if (parsed.isJsonArray() && (name.contains("/item_modifier/") || name.contains("/predicate/"))) {
+            walk(parsed,false,true,0);
+            return JSON.toJson(parsed).getBytes(StandardCharsets.UTF_8);
+        }
         if (!parsed.isJsonObject()) return null;
         JsonObject root = parsed.getAsJsonObject();
         if (name.equals("pack.mcmeta")) {
@@ -89,7 +83,7 @@ public final class Resources {
             }
             if (root.has("conditions") && (route[2].equals("recipe") || route[2].equals("advancement")
                     || tags || route[2].equals("neoforge"))) move(root, "conditions", "neoforge:conditions");
-            walk(root, tags, route[2].equals("loot_table") || route[2].equals("predicate")
+            walk(root, tags && (route[3].startsWith("item/") || route[3].startsWith("block/")), route[2].equals("loot_table") || route[2].equals("predicate")
                     || route[2].equals("item_modifier") || route[2].equals("advancement"), 0);
         }
         return JSON.toJson(root).getBytes(StandardCharsets.UTF_8);
@@ -147,6 +141,19 @@ public final class Resources {
     private static String string(JsonElement value) {
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() ? value.getAsString() : "";
     }
+    private static String legacyId(String id) {
+        return switch (id) {
+            case "minecraft:scute", "scute" -> "minecraft:turtle_scute";
+            case "minecraft:grass", "grass" -> "minecraft:short_grass";
+            default -> id;
+        };
+    }
+    private static void rewriteIds(JsonArray ids) {
+        for (int i = 0; i < ids.size(); i++) {
+            var s = string(ids.get(i));
+            if (!s.equals(legacyId(s))) ids.set(i, new JsonPrimitive(legacyId(s)));
+        }
+    }
     private static void walk(JsonElement value, boolean tagFile, boolean predicates, int depth) {
         if (depth > 180) throw new IllegalArgumentException("Too many nested JSON objects");
         if (value.isJsonArray()) {
@@ -168,9 +175,15 @@ public final class Resources {
                 e.setValue(new JsonPrimitive(tag(s)));
             else if ((key.equals("type") || key.equals("condition") || key.equals("function")) && s.startsWith("forge:"))
                 e.setValue(new JsonPrimitive("neoforge:" + s.substring(6)));
-            else if (s.equals("minecraft:grass") && (key.equals("item") || key.equals("block") || key.equals("id") || key.equals("Name")))
-                e.setValue(new JsonPrimitive("minecraft:short_grass"));
-            else walk(e.getValue(), tagFile, predicates, depth + 1);
+            else if (key.equals("item") || key.equals("block") || key.equals("id") || key.equals("Name")
+                    || key.equals("name") && Set.of("minecraft:item","item").contains(string(obj.get("type")))) {
+                if (!s.equals(legacyId(s))) e.setValue(new JsonPrimitive(legacyId(s)));
+                else walk(e.getValue(), tagFile, predicates, depth + 1);
+            } else {
+                if (e.getValue().isJsonArray() && (tagFile && key.equals("values") || key.equals("items") || key.equals("blocks")))
+                    rewriteIds(e.getValue().getAsJsonArray());
+                walk(e.getValue(), tagFile, predicates, depth + 1);
+            }
         }
     }
     private static void unpackProvider(JsonObject obj) {
@@ -187,10 +200,29 @@ public final class Resources {
     }
     private static void loot(JsonObject obj) {
         String fn = string(obj.get("function"));
+        if ((fn.equals("minecraft:set_attributes") || fn.equals("set_attributes")) && obj.has("modifiers")) {
+            obj.addProperty("function","legacybridge:set_attributes");
+            for (var entry : obj.getAsJsonArray("modifiers")) {
+                var attr = entry.getAsJsonObject();
+                String operation = string(attr.get("operation"));
+                attr.addProperty("operation", switch (operation) {
+                    case "addition" -> "add_value";
+                    case "multiply_base" -> "add_multiplied_base";
+                    case "multiply_total" -> "add_multiplied_total";
+                    default -> operation;
+                });
+                if (attr.has("slot") && attr.get("slot").isJsonPrimitive()) {
+                    var slots = new JsonArray();
+                    slots.add(attr.remove("slot"));
+                    attr.add("slot",slots);
+                }
+            }
+        }
         if (fn.equals("minecraft:looting_enchant")) {
             obj.addProperty("function", "minecraft:enchanted_count_increase");
             obj.addProperty("enchantment", "minecraft:looting");
-        } else if (fn.equals("minecraft:set_nbt")) obj.addProperty("function", "minecraft:set_custom_data");
+        } else if (fn.equals("minecraft:set_nbt") || fn.equals("set_nbt")) obj.addProperty("function", "minecraft:set_custom_data");
+        else if (fn.equals("minecraft:copy_nbt") || fn.equals("copy_nbt")) obj.addProperty("function","minecraft:copy_custom_data");
         if (string(obj.get("type")).equals("minecraft:loot_table")) move(obj, "name", "value");
         String c = string(obj.get("condition"));
         if (c.equals("minecraft:alternative")) obj.addProperty("condition", "minecraft:any_of");

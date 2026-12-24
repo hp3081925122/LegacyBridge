@@ -50,6 +50,11 @@ public final class Game {
     public static ImmutableMap<Property<?>, Comparable<?>> getValues(StateHolder<?,?> state) {
         return STATES.computeIfAbsent(state,key -> ImmutableMap.copyOf(key.getValues()));
     }
+    public static <T> com.mojang.datafixers.util.Either<T,com.mojang.serialization.DataResult.Error<T>> get(
+            com.mojang.serialization.DataResult<T> result) {
+        if (result.isSuccess()) return com.mojang.datafixers.util.Either.left(result.getOrThrow());
+        return com.mojang.datafixers.util.Either.right(result.error().orElseThrow());
+    }
     public static <T> T getOrThrow(com.mojang.serialization.DataResult<T> result, boolean allowPartial, java.util.function.Consumer<String> errors) {
         if (allowPartial) return result.resultOrPartial(errors).orElseThrow(() -> new RuntimeException(result.error().orElseThrow().message()));
         return result.getOrThrow(message -> { errors.accept(message); return new RuntimeException(message); });

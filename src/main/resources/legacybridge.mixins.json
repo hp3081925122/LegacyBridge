@@ -1,0 +1,48 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "compatibilityLevel": "JAVA_21",
+  "package": "com.hp.legacybridge.mixin",
+  "plugin": "com.hp.legacybridge.plugin.BridgePlugin",
+  "mixins": [
+    "PlacementAccessMixin",
+    "CommandAccessMixin",
+    "LootingMixin",
+    "SpawnBuilderMixin",
+    "AdvancementAccessMixin",
+    "FactoryAccessMixin",
+    "EntityTagsMixin",
+    "TierDurabilityMixin",
+    "CloudAccessMixin",
+    "EffectAccessMixin",
+    "StairAccessMixin",
+    "OfferAccessMixin",
+    "CraftingGridMixin",
+    "RecipeContextMixin",
+    "RecipeHolderMixin",
+    "LivingTickMixin",
+    "AttackMixin",
+    "PlayerAttackMixin",
+    "DamageAccessMixin",
+    "BeforeArmorMixin",
+    "AfterAbsorptionMixin",
+    "CapabilityHostMixin",
+    "CapabilityItemMixin",
+    "CapabilityAttachMixin",
+    "CapabilityBlockMixin",
+    "CapabilityEntityMixin",
+    "CapabilityStackMixin",
+    "NameContainerMixin",
+    "CapabilityContainerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "EditClockMixin",
+    "ClientSpawnMixin",
+    "ListControlMixin",
+    "MenuAccessMixin",
+    "GuiLayersMixin"
+  ]
+}

@@ -26,17 +26,21 @@ public final class Api {
         public boolean isStatic() { return (flags & ACC_STATIC) != 0; }
     }
     private final Api parent;
+    private final java.util.function.Function<String,Shape> resolver;
     private final Map<String, Shape> types = new HashMap<>();
     private final Map<String, String> names;
     private final Map<String, String> previousOverrides;
 
     public Api() {
         parent = null;
+        resolver = null;
         names = new HashMap<>();
         previousOverrides = new HashMap<>();
     }
-    public Api(Api parent) {
+    public Api(Api parent) { this(parent,null); }
+    Api(Api parent,java.util.function.Function<String,Shape> resolver) {
         this.parent = parent;
+        this.resolver=resolver;
         names = parent.names;
         previousOverrides = parent.previousOverrides;
     }
@@ -52,7 +56,12 @@ public final class Api {
     public Set<String> keys() { return Collections.unmodifiableSet(types.keySet()); }
     public Shape type(String id) {
         var shape = types.get(id);
-        return shape == null && parent != null ? parent.type(id) : shape;
+        if (shape==null && parent!=null) shape=parent.type(id);
+        if (shape==null && resolver!=null && id!=null) {
+            shape=resolver.apply(id);
+            if (shape!=null) types.put(id,shape);
+        }
+        return shape;
     }
     public static boolean tracked(String name) {
         return name.startsWith(MC) || name.startsWith(NEO) || name.startsWith(FG)

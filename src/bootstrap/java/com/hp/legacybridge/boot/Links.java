@@ -14,6 +14,16 @@ final class Links {
     private final Set<String> errors;
     private final Map<String,String> context;
     private String at;
+    private String caller;
+    private boolean injection;
+    private boolean accessible(Api.Link link) {
+        if ((link.flags() & ACC_PUBLIC) != 0 || caller.equals(link.owner())) return true;
+        if ((link.flags() & ACC_PRIVATE) != 0) return false;
+        int split = caller.lastIndexOf('/');
+        if (link.owner().lastIndexOf('/') == split && link.owner().regionMatches(0,caller,0,split+1)) return true;
+        // 注入代码最终所在的类由混入目标决定，不能用混入类本身判断继承关系。
+        return (link.flags() & ACC_PROTECTED) != 0 && (injection || api.inherits(caller,link.owner()));
+    }
     Links(Api api, Set<String> errors, Map<String,String> context) {
         this.api = api; this.errors = errors; this.context = context;
     }
@@ -35,7 +45,7 @@ final class Links {
                 error((method ? "Call " : "Field ") + owner + "." + name + desc);
             return;
         }
-        if (Api.tracked(link.owner()) && (link.flags() & (ACC_PUBLIC | ACC_PROTECTED)) == 0)
+        if (Api.tracked(link.owner()) && !accessible(link))
             error("Inaccessible " + link.owner() + "." + name + desc);
         if (link.isStatic() != isStatic) error("Static mismatch " + owner + "." + name + desc);
     }
@@ -88,6 +98,8 @@ final class Links {
                 return name;
             }
         }), ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        caller = type.name;
+        injection = InjectionPoints.present(type);
         if (type.superName != null && api.type(type.superName) != null && (api.type(type.superName).flags() & ACC_FINAL) != 0)
             error("Final parent " + type.superName);
         for (MethodNode m : type.methods) {
@@ -103,6 +115,14 @@ final class Links {
                 else if (insn instanceof LdcInsnNode literal) constant(literal.cst);
                 else if (insn instanceof InvokeDynamicInsnNode indy) {
                     constant(indy.bsm);
+                    if (indy.bsm.getOwner().equals("java/lang/invoke/LambdaMetafactory")
+                            && indy.bsmArgs.length > 0 && indy.bsmArgs[0] instanceof Type sam) {
+                        Type target = Type.getReturnType(indy.desc);
+                        if (target.getSort() == Type.OBJECT && Api.tracked(target.getInternalName())
+                                && api.link(target.getInternalName(),indy.name,sam.getDescriptor()) == null
+                                && !inheritedLibrary(target.getInternalName(),indy.name,sam.getDescriptor(),new HashSet<>()))
+                            error("Missing lambda target " + target.getInternalName() + "." + indy.name + sam.getDescriptor());
+                    }
                     for (Object arg : indy.bsmArgs) constant(arg);
                 }
             }

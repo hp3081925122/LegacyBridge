@@ -10,6 +10,11 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.network.IContainerFactory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.connection.ConnectionType;
@@ -47,6 +52,22 @@ public final class Buffers {
     public static void openScreen(ServerPlayer player, MenuProvider menu, BlockPos pos) { player.openMenu(menu, pos); }
     public static void openScreen(ServerPlayer player, MenuProvider menu, Consumer<FriendlyByteBuf> extra) {
         player.openMenu(menu, buf -> extra.accept(buf));
+    }
+    @FunctionalInterface
+    public interface Factory<T extends AbstractContainerMenu> extends IContainerFactory<T> {
+        T create(int id, Inventory inventory, FriendlyByteBuf data);
+        @Override default T create(int id, Inventory inventory, RegistryFriendlyByteBuf data) {
+            return create(id,inventory,(FriendlyByteBuf)data);
+        }
+    }
+    public static <T extends AbstractContainerMenu> MenuType<T> create(Factory<T> factory) {
+        return IMenuTypeExtension.create(factory);
+    }
+    public static <T extends AbstractContainerMenu> T create(MenuType<T> type, int id, Inventory inventory, FriendlyByteBuf data) {
+        return type.create(id,inventory,data == null ? null : wrap(data));
+    }
+    public static <T> T create(IMenuTypeExtension<T> type, int id, Inventory inventory, FriendlyByteBuf data) {
+        return type.create(id,inventory,data == null ? null : wrap(data));
     }
     @FunctionalInterface
     public interface Reader<T> extends Function<FriendlyByteBuf,T>, StreamDecoder<FriendlyByteBuf,T> {

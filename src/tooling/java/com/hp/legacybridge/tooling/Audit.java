@@ -20,11 +20,17 @@ public final class Audit {
         boolean full = !Arrays.asList(args).contains("--metadata");
         var paths = Files.isDirectory(input) ? Archive.jars(input) : input.toString().endsWith(".jar") ?
                 List.of(input) : Files.readAllLines(input).stream().filter(s -> !s.isBlank()).map(Path::of).distinct().toList();
-        var api = Api.read();
+        var base = Api.read();
         int candidates = 0, ok = 0, count = 0, failed = 0;
         long start = System.nanoTime();
-        try (var results = new PrintWriter(Files.newBufferedWriter(report.resolve("mods.tsv")));
+        try (var catalog = new ClassCatalog(base);
+             var results = new PrintWriter(Files.newBufferedWriter(report.resolve("mods.tsv")));
              var problems = new PrintWriter(Files.newBufferedWriter(report.resolve("issues.tsv")))) {
+            if (full && Arrays.asList(args).contains("--together")) for (var jar:paths) {
+                try { catalog.index(Archive.inspect(jar)); }
+                catch (IOException | RuntimeException ex) { System.err.println("Cannot include "+jar+" in shared index: "+ex); }
+            }
+            var api=catalog.shared();
             row(results, "id", "version", "classes", "issues", "special", "dependencies", "file");
             row(problems, "id", "issue", "location", "file");
             for (Path path : paths) {
@@ -49,6 +55,10 @@ public final class Audit {
                             List<byte[]> output = new ArrayList<>();
                             for (var entry : sources) output.add(tr.translate(Archive.bytes(zip, entry)));
                             for (byte[] target : output) tr.check(target);
+                            tr.finish();
+                            if (issues.isEmpty()) Stage.verifyResources(zip,tr,issues);
+                            long offline = tr.locations().keySet().stream().filter(x -> x.startsWith("DATAGEN ")).count();
+                            if (offline > 0) structural += " offline-datagen=" + offline;
                             count += tr.rewritten();
                         }
                     }
@@ -62,6 +72,7 @@ public final class Audit {
                     row(problems, label, e, Arrays.stream(e.getStackTrace()).limit(3).toList(), path);
                 }
             }
+            if (Arrays.asList(args).contains("--together")) System.out.printf("Cross-archive symbols %d, ambiguous %d%n",catalog.resolved(),catalog.conflicts());
         }
         System.out.printf(Locale.ROOT, "Inputs %d, candidates %d, classes %d, no static blockers %d, errors %d, elapsed %.2fs%n",
                 paths.size(), candidates, count, ok, failed, (System.nanoTime() - start) / 1e9);
