@@ -24,6 +24,10 @@ public final class PluginAudit {
             root = "snownee/jade/";
             plugin = "IWailaPlugin";
             marker = "WailaPlugin";
+        } else if (target.equals("curios")) {
+            root = "top/theillusivec4/curios/";
+            plugin = "type/capability/ICurioItem";
+            marker = null;
         } else throw new IllegalArgumentException("Unknown plugin API " + target);
         api = root + "api/";
     }
@@ -61,6 +65,8 @@ public final class PluginAudit {
                 else if (i instanceof LdcInsnNode ldc) handle(ldc.cst);
             }
         }
+        if (marker == null) return platform.inherits(node.name,api + plugin) || node.interfaces.contains(api + plugin)
+                || node.interfaces.contains(api + "type/capability/ICurio");
         return annotated(node.visibleAnnotations) || annotated(node.invisibleAnnotations);
     }
     private boolean annotated(List<AnnotationNode> annotations) {

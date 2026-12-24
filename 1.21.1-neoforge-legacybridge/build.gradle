@@ -12,6 +12,10 @@ group = project.mod_group_id
 
 repositories {
     mavenLocal()
+    maven {
+        url = 'https://maven.theillusivec4.top/'
+        content { includeGroup 'top.theillusivec4.curios' }
+    }
     maven { url = 'https://maven.neoforged.net/releases' }
     maven {
         url = 'https://www.cursemaven.com'
@@ -66,11 +70,16 @@ neoForge {
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
+// 仅查询接口的分支也可单独构建。旧能力提供器需要通用能力系统和物品挂载点同时存在。
+if (!file('src/main/java/com/hp/legacybridge/runtime/cap/CapabilitiesBridge.java').isFile()) {
+    sourceSets.main.java.exclude 'com/hp/legacybridge/runtime/cap/CuriosExport.java'
+}
 
 dependencies {
-    // 仅编译旧插件适配器需要接口，玩家端仍由已安装的原生 JEI 提供实现。
+    // 仅编译旧插件适配器需要接口，玩家端仍由已安装的原生前置 提供实现。
     compileOnly "curse.maven:jei-238222:8792638"
     compileOnly "curse.maven:jade-324717:8591319"
+    compileOnly "top.theillusivec4.curios:curios-neoforge:9.6.1+1.21.1"
     if (!providers.gradleProperty("minimal").isPresent()) {
     runtimeOnly "curse.maven:jei-238222:8792638"
     // Just Enough Characters 为客户端专用模组，runServer 时自动排除以避免专用服务端加载失败
@@ -78,6 +87,7 @@ dependencies {
         implementation "curse.maven:just-enough-characters-250702:8117474"
     }
     runtimeOnly "curse.maven:jade-324717:8591319"
+    runtimeOnly "top.theillusivec4.curios:curios-neoforge:9.6.1+1.21.1"
     }
 }
 
