@@ -22,6 +22,7 @@ final class Extensions {
     final Set<String> hidden = new HashSet<>();
     final Map<String,Map<String,String>> refmaps = new HashMap<>();
     private final Set<String> seenConfigs = new HashSet<>();
+    NestedArchives context;
     Extensions(Api api, Names names, Set<String> errors) {
         this.api = api; this.names = names; this.errors = errors;
     }
@@ -141,12 +142,15 @@ final class Extensions {
     private void nested(ZipFile zip) throws IOException {
         var metadata = JsonParser.parseString(entry(zip, JIJ)).getAsJsonObject();
         JsonArray retained = new JsonArray();
+        if (context == null) context = new NestedArchives.Session(
+                java.nio.file.Path.of(System.getProperty("java.io.tmpdir")), null).root();
+        Set<String> paths = new HashSet<>();
         for (JsonElement row : metadata.getAsJsonArray("jars")) {
             var item = row.getAsJsonObject();
             var identifier = item.getAsJsonObject("identifier");
             String name = identifier.get("group").getAsString() + ":" + identifier.get("artifact").getAsString();
             String path = item.get("path").getAsString();
-            if (!(path.startsWith("META-INF/jarjar/") || path.startsWith("META-INF/jars/")) || path.contains("..") || !path.endsWith(".jar") || zip.getEntry(path) == null) {
+            if (!paths.add(path) || !(path.startsWith("META-INF/jarjar/") || path.startsWith("META-INF/jars/")) || path.contains("..") || !path.endsWith(".jar") || zip.getEntry(path) == null) {
                 errors.add("Missing or invalid nested dependency " + name); continue;
             }
             if (name.equals("io.github.llamalad7:mixinextras-forge")) {
@@ -158,24 +162,15 @@ final class Extensions {
                 hidden.add(path);
                 continue;
             }
-            boolean gameLib = false;
-            try (var in = new ZipInputStream(zip.getInputStream(zip.getEntry(path)))) {
-                int entries = 0;
-                long remaining = 64L << 20;
-                for (ZipEntry child; (child = in.getNextEntry()) != null;) {
-                    if (++entries > 50000) throw new IOException("Too many nested entries");
-                    String key = child.getName();
-                    if (key.equals(Archive.FORGE) || key.equals(JIJ) || key.endsWith(".mixins.json")) { gameLib = true; break; }
-                    byte[] content = in.readNBytes((int) Math.min(Archive.LIMIT + 1L, remaining + 1));
-                    remaining -= content.length;
-                    if (remaining < 0 || content.length > Archive.LIMIT) throw new IOException("Nested archive too large: " + name);
-                    if (!key.endsWith(".class")) continue;
-                    var data = new String(content, StandardCharsets.UTF_8);
-                    if (data.contains("net/minecraftforge/") || data.contains("net/minecraft/")) { gameLib = true; break; }
-                }
+            var version = item.getAsJsonObject("version");
+            try {
+                if (context.process(zip, path, name, version.get("artifactVersion").getAsString(),
+                        version.get("range").getAsString(), api, overlay)) retained.add(row);
+                else hidden.add(path);
+            } catch (IOException | RuntimeException ex) {
+                errors.add("Nested dependency " + name + " (" + path + "): " + ex.getMessage());
+                break;
             }
-            if (gameLib) errors.add("Nested game dependency " + name);
-            else retained.add(row);
         }
         if (retained.isEmpty()) hidden.add(JIJ);
         else {

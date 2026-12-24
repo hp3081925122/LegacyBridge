@@ -39,6 +39,7 @@ public final class Discovery implements IModFileCandidateLocator {
             var include = ids(options, "include");
             var exclude = ids(options, "exclude");
             Path reportPath = root.resolve("latest.txt");
+            var nestedSession = new NestedArchives.Session(session, mods);
             List<Archive.Input> inputs = new ArrayList<>();
             try (PrintWriter report = new PrintWriter(Files.newBufferedWriter(reportPath))) {
                 report.println("LegacyBridge 1.20.1 Forge -> " + FMLLoader.versionInfo().mcAndNeoFormVersion());
@@ -65,7 +66,9 @@ public final class Discovery implements IModFileCandidateLocator {
                     Path source = input.file();
                     long start = System.nanoTime();
                     try {
-                        var stage = Stage.build(input, api, session);
+                        var nested = nestedSession.root();
+                        var stage = Stage.build(input, api, session, nested);
+                        for (var line : nested.report) report.println("JIJ " + input.label() + " " + line);
                         if (!stage.errors().isEmpty()) {
                             report.println("REJECT " + input.label() + " " + source);
                             for (var problem : stage.errors()) report.println("  " + problem + " @ " + stage.locations().getOrDefault(problem, "-"));

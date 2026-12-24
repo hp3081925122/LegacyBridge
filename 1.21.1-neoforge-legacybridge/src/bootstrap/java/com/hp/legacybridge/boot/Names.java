@@ -83,6 +83,7 @@ final class Names extends Remapper {
         Map.entry(OLD_TICK + "$ClientTickEvent", CLIENT),
         Map.entry(OLD_TICK + "$RenderTickEvent", RENDER)
     );
+    final Set<String> features = new TreeSet<>();
     private final Api api;
     Names(Api api) { this.api = api; }
 

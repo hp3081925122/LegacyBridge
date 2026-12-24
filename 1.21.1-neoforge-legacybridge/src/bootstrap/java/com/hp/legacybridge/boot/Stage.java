@@ -18,21 +18,29 @@ public final class Stage {
             return new JarContentsBuilder().paths(input.file(), overlay).pathFilter((path, source) -> {
                 if (source.equals(overlay)) return true;
                 String name = path.startsWith("/") ? path.substring(1) : path;
-                if (name.endsWith("/")) return true;
-                if (name.equals(Archive.FORGE) || name.endsWith(".class") || replaced.contains(name)) return false;
-                if (name.startsWith("META-INF/")) {
-                    var upper = name.toUpperCase(Locale.ROOT);
-                    return !upper.equals("META-INF/MANIFEST.MF") && !upper.endsWith(".SF") && !upper.endsWith(".RSA")
-                            && !upper.endsWith(".DSA") && !upper.endsWith(".EC");
-                }
-                return true;
+                return keep(name, replaced);
             }).build();
         }
     }
     private Stage() {}
+    static boolean keep(String name, Set<String> replaced) {
+        if (name.endsWith("/")) return true;
+        if (name.equals(Archive.FORGE) || name.endsWith(".class") || replaced.contains(name)) return false;
+        if (name.startsWith("META-INF/")) {
+            var upper = name.toUpperCase(Locale.ROOT);
+            return !upper.equals("META-INF/MANIFEST.MF") && !upper.endsWith(".SF") && !upper.endsWith(".RSA")
+                    && !upper.endsWith(".DSA") && !upper.endsWith(".EC");
+        }
+        return true;
+    }
     public static Result build(Archive.Input input, Api base, Path dir) throws IOException {
+        return build(input, base, dir, new NestedArchives.Session(dir, null).root());
+    }
+    static Result build(Archive.Input input, Api base, Path dir, NestedArchives context) throws IOException {
         Set<String> errors = new TreeSet<>(input.blockers());
         var tr = new Translator(base, errors);
+        tr.nested(context);
+        context.base = base;
         Set<String> replaced = new HashSet<>();
         if (!errors.isEmpty()) return new Result(input, null, 0, 0, errors, tr.locations(), replaced);
         try (var zip = new ZipFile(input.file().toFile())) {
@@ -66,15 +74,18 @@ public final class Stage {
                 count++;
             }
             if (!errors.isEmpty()) return new Result(input, null, tr.rewritten(), count, errors, tr.locations(), replaced);
-            rewritten.put(Archive.NEO, input.metadata().getBytes(StandardCharsets.UTF_8));
-            if (zip.getEntry("pack.mcmeta") == null) rewritten.put("pack.mcmeta", (
+            boolean library = input.ids().isEmpty();
+            if (!library) rewritten.put(Archive.NEO, input.metadata().getBytes(StandardCharsets.UTF_8));
+            if (!library && zip.getEntry("pack.mcmeta") == null) rewritten.put("pack.mcmeta", (
                     "{\"pack\":{\"pack_format\":34,\"supported_formats\":[34,48],\"description\":\"" + input.label() + "\"}}")
                     .getBytes(StandardCharsets.UTF_8));
             Manifest manifest = new Manifest();
             var attr = manifest.getMainAttributes();
             attr.put(Attributes.Name.MANIFEST_VERSION, "1.0");
             attr.put(Attributes.Name.IMPLEMENTATION_VERSION, input.version());
-            attr.putValue("Automatic-Module-Name", input.module() != null ? input.module() : "legacybridge.input." + input.ids().getFirst());
+            if (library) attr.putValue("FMLModType", "GAMELIBRARY");
+            if (input.module() != null) attr.putValue("Automatic-Module-Name", input.module());
+            else if (!library) attr.putValue("Automatic-Module-Name", "legacybridge.input." + input.ids().getFirst());
             Path out = Files.createTempFile(dir, "translated-", ".jar").toAbsolutePath().normalize();
             out.toFile().deleteOnExit();
             try (var target = new JarOutputStream(new BufferedOutputStream(Files.newOutputStream(out)), manifest)) {

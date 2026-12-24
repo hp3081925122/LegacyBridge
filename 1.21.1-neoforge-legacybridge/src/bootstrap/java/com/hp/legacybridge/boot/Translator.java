@@ -21,6 +21,11 @@ public final class Translator {
     private final Set<String> own = new HashSet<>();
     private int rewritten;
 
+    void nested(NestedArchives context) {
+        extensions.context = context;
+        context.features = names.features;
+    }
+
     public Translator(Api base, Set<String> errors) {
         this.api = new Api(base);
         this.names = new Names(api);

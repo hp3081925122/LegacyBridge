@@ -51,6 +51,9 @@ public final class Archive {
         } catch (InvalidVersionSpecificationException e) { return false; }
     }
     public static Input inspect(Path path) throws IOException {
+        return inspect(path, null);
+    }
+    static Input inspect(Path path, String embeddedVersion) throws IOException {
         try (var zip = new ZipFile(path.toFile())) {
             if (zip.getEntry(NEO) != null || zip.getEntry(FORGE) == null) return null;
             Config doc = new TomlParser().parse(text(zip, zip.getEntry(FORGE)));
@@ -60,13 +63,14 @@ public final class Archive {
             Set<String> problems = new TreeSet<>();
             var ids = new ArrayList<String>();
             var deps = new ArrayList<String>();
-            boolean evidence = path.getFileName().toString().matches(".*(?<![0-9])1[.]20[.]1(?![0-9]).*") || loading.matches(".*\\b47\\b.*");
+            boolean evidence = embeddedVersion != null || path.getFileName().toString().matches(".*(?<![0-9])1[.]20[.]1(?![0-9]).*") || loading.matches(".*\\b47\\b.*");
             boolean otherVersion = false;
             Manifest manifest = new Manifest();
             var me = zip.getEntry("META-INF/MANIFEST.MF");
             if (me != null) manifest.read(new ByteArrayInputStream(bytes(zip, me)));
             var values = manifest.getMainAttributes();
-            String jarVersion = Objects.requireNonNullElse(values.getValue("Implementation-Version"), "0.0NONE");
+            String jarVersion = Objects.requireNonNullElse(values.getValue("Implementation-Version"),
+                    embeddedVersion == null ? "0.0NONE" : embeddedVersion);
             String version = jarVersion;
             for (Config mod : mods) {
                 String id = mod.getOrElse("modId", "");
