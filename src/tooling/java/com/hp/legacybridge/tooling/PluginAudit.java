@@ -32,6 +32,10 @@ public final class PluginAudit {
             root = "me/shedaniel/";
             plugin = "clothconfig2/api/ConfigBuilder";
             marker = null;
+        } else if (target.equals("bookshelf")) {
+            root = "net/darkhax/bookshelf/";
+            plugin = "common/api/service/Services";
+            marker = null;
         } else if (target.equals("puzzleslib")) {
             root = "fuzs/puzzleslib/";
             plugin = "core/v1/ModConstructor";
@@ -49,7 +53,7 @@ public final class PluginAudit {
             plugin = "animatable/GeoAnimatable";
             marker = null;
         } else throw new IllegalArgumentException("Unknown plugin API " + target);
-        api = target.equals("geckolib") || target.equals("architectury") || target.equals("cloth_config") ? root : root + "api/";
+        api = target.equals("geckolib") || target.equals("architectury") || target.equals("bookshelf") || target.equals("cloth_config") ? root : root + "api/";
     }
     private final Api platform = load();
     private final Set<String> unsupported = new TreeSet<>(), internal = new TreeSet<>();
@@ -104,7 +108,7 @@ public final class PluginAudit {
             }
         }
         if (root.equals("dev/architectury/") || root.equals("me/shedaniel/")
-                || root.equals("net/blay09/mods/balm/") || root.equals("fuzs/puzzleslib/")) return true;
+                || root.equals("net/blay09/mods/balm/") || root.equals("net/darkhax/bookshelf/") || root.equals("fuzs/puzzleslib/")) return true;
         if (root.equals(api)) return node.interfaces.stream().anyMatch(i -> platform.inherits(i,api + plugin))
                 || platform.inherits(node.superName,api + plugin);
         if (marker == null) return platform.inherits(node.name,api + plugin) || node.interfaces.contains(api + plugin)
@@ -123,7 +127,7 @@ public final class PluginAudit {
         try (var zip = new ZipFile(path.toFile())) {
             var pending = new ArrayList<byte[]>();
             boolean cloth = root.equals("me/shedaniel/");
-            boolean complete = cloth || root.equals("net/blay09/mods/balm/") || root.equals("fuzs/puzzleslib/");
+            boolean complete = cloth || root.equals("net/blay09/mods/balm/") || root.equals("net/darkhax/bookshelf/") || root.equals("fuzs/puzzleslib/");
             if (complete) {
                 // 配置界面可能使用模组自带的按钮父类，还要应用原包声明的访问转换规则。
                 var input = Archive.inspect(path);
@@ -143,7 +147,7 @@ public final class PluginAudit {
                 if (checkClass(code)) plugins++;
                 tr.check(code);
             }
-            if (root.equals("fuzs/puzzleslib/")) tr.finish();
+            if (root.equals("net/darkhax/bookshelf/") || root.equals("fuzs/puzzleslib/")) tr.finish();
         }
         System.out.println(path.getFileName()+"\t"+classes+"\t"+plugins+"\t"+unsupported.size()+"\t"+internal.size()+"\t"+errors.size()
                 +"\t"+String.join(" | ",unsupported)+"\t"+String.join(" | ",internal)+"\t"+String.join(" | ",errors));

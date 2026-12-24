@@ -67,6 +67,7 @@ public final class Api {
         return name.startsWith(MC) || name.startsWith(NEO) || name.startsWith(FG)
                 || name.startsWith("com/mojang/blaze3d/") || name.startsWith("com/mojang/math/")
                 || name.startsWith("com/mojang/serialization/") || name.startsWith("com/mojang/brigadier/")
+                || name.startsWith("net/darkhax/bookshelf/api/")
                 || name.startsWith("com/mojang/datafixers/") || name.startsWith(LIB);
     }
     public boolean inherits(String from, String to) {

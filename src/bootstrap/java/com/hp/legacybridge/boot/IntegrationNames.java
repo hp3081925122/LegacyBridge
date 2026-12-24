@@ -27,6 +27,7 @@ final class IntegrationNames extends Remapper {
     @Override public String map(String name) {
         if (name.equals("me/shedaniel/autoconfig/util/forge/UtilsImpl"))
             return "me/shedaniel/autoconfig/util/neoforge/UtilsImpl";
+        if (name.startsWith(BookshelfCalls.ROOT)) return BookshelfCalls.map(name);
         if (name.startsWith(PuzzlesCalls.ROOT)) {
             puzzles = true;
             return PuzzlesCalls.map(name);
@@ -78,6 +79,8 @@ final class IntegrationNames extends Remapper {
         return mapped instanceof org.objectweb.asm.Handle handle ? KotlinCalls.handle(handle) : mapped;
     }
     @Override public String mapMethodName(String owner,String name,String desc) {
+        if (owner.equals(BookshelfCalls.ROOT + "api/util/MathsHelper") && name.equals("nextIntInclusive")
+                && desc.equals("(Ljava/util/Random;II)I")) return "nextInt";
         if (owner.startsWith(PuzzlesCalls.ROOT)) return PuzzlesCalls.method(owner,name,desc);
         if (name.equals("getEventBus$kfflang") && owner.equals(KotlinCalls.ROOT + "KotlinModContainer")
                 && desc.equals("()L" + Api.FG + "eventbus/api/IEventBus;")) return "getEventBus";
