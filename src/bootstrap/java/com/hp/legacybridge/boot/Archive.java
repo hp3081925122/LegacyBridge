@@ -82,6 +82,7 @@ public final class Archive {
                 if (ids.contains(id)) problems.add("Duplicate ID " + id);
                 if (id.equals("kotlinforforge")) problems.add("Install Kotlin for Forge 5.x for NeoForge 1.21.1");
                 if (id.equals("cloth_config")) problems.add("Install Cloth Config API for NeoForge 1.21.1 instead of translating the Forge runtime");
+                if (id.equals("puzzleslib")) problems.add("Install Puzzles Lib for NeoForge 1.21.1 instead of translating the Forge runtime");
                 if (id.equals("balm")) problems.add("Install Balm for NeoForge 1.21.1 instead of translating the Forge runtime");
                 if (id.equals("architectury")) problems.add("Install Architectury API for NeoForge 1.21.1 instead of translating the Forge runtime");
                 if (id.equals("jei")) problems.add("Install JEI for NeoForge 1.21.1 instead of translating the Forge JEI runtime");
@@ -108,6 +109,10 @@ public final class Archive {
                     }
                     if (name.equals("cloth_config") && !accepts(range, "15.0.140") && accepts(range, "11.1.136")) {
                         range = "[15.0.140,16)";
+                        dep.set("versionRange", range);
+                    }
+                    if (name.equals("puzzleslib") && !accepts(range, "21.1.66") && accepts(range, "8.1.33")) {
+                        range = "[21.1.66,22)";
                         dep.set("versionRange", range);
                     }
                     if (name.equals("balm") && !accepts(range, "21.0.68") && accepts(range, "7.3.38")) {

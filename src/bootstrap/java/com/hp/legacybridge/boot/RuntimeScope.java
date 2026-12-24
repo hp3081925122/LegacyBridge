@@ -21,6 +21,9 @@ final class RuntimeScope {
         ready = true;
         if (Boolean.getBoolean("legacybridge.strictDatagen")) return;
         for (var name : own) {
+            var shape = api.type(name);
+            if (shape != null && !shape.parents().isEmpty() && PuzzlesCalls.legacyGenerator(shape.parents().getFirst()))
+                tools.add(name);
             if (api.inherits(name,MC + "data/DataProvider") || api.inherits(name,MC + "data/loot/LootTableSubProvider"))
                 tools.add(name);
         }
@@ -53,6 +56,9 @@ final class RuntimeScope {
         }
     }
     void visit(ClassNode node) {
+        // 旧数据生成器没有运行时替代品。沿用可达性判断，严格模式或运行期可达时仍阻止加载。
+        if (PuzzlesCalls.legacyGenerator(node.superName))
+            problems(node.name).add("Unsupported Puzzles Lib data provider " + node.superName);
         if (tools.isEmpty()) return;
         String from = node.name;
         if (tools.contains(from) && (InjectionPoints.present(node) || node.visibleAnnotations != null && node.visibleAnnotations.stream()

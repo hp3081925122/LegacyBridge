@@ -49,6 +49,11 @@ final class NativeArchives {
             if (options.size() != 1) throw new IOException("Expected one native provider for " + id);
             var provider = options.getFirst();
             if (source != null && !source.equals(provider.path)) throw new IOException("Split native provider " + input.label());
+            if (id.equals("puzzleslib") && input.ids().size() == 1 && Archive.accepts("[8,9)", input.version())
+                    && Archive.accepts(range, input.version()) && Archive.accepts("[21.1.66,22)", provider.version)) {
+                PuzzlesCalls.verifyProvider(embedded,provider.path);
+                return true;
+            }
             if (id.equals("balm") && input.ids().size() == 1 && Archive.accepts("[7,8)", input.version())
                     && Archive.accepts(range, input.version()) && Archive.accepts("[21.0.67,22)", provider.version)) {
                 BalmCalls.verifyProvider(embedded,provider.path);

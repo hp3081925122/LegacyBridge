@@ -27,6 +27,7 @@ public final class IndexBuilder {
                         if (!entry.getName().endsWith(".class")) continue;
                         // 旧渲染器继承的游戏方法和桥接方法需要沿原生父类查找。
                         if (!Api.tracked(entry.getName()) && !entry.getName().startsWith("software/bernie/geckolib/")
+                                && !entry.getName().startsWith("fuzs/puzzleslib/")
                                 && !entry.getName().startsWith("net/blay09/mods/balm/")
                                 && !entry.getName().startsWith("dev/architectury/")
                                 && !ClothConfigTypes.indexed(entry.getName())) continue;

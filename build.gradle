@@ -93,6 +93,7 @@ dependencies {
     compileOnly("org.jetbrains.kotlin:kotlin-stdlib:2.4.0") { transitive = false }
     compileOnly("me.shedaniel.cloth:cloth-config-neoforge:15.0.140") { transitive = false }
     compileOnly("dev.architectury:architectury-neoforge:13.0.12") { transitive = false }
+    compileOnly "curse.maven:puzzles-lib-495476:9331322"
     compileOnly "curse.maven:balm-531761:10032224"
     compileOnly "curse.maven:jei-238222:8792638"
     compileOnly "curse.maven:jade-324717:8591319"
@@ -226,7 +227,7 @@ tasks.register('generateBridgeIndex', JavaExec) {
     doFirst {
         args legacyNames, legacyApi, indexFile.get().asFile
         args sourceSets.main.output.classesDirs.files.collect { it.absolutePath }
-        args sourceSets.main.compileClasspath.files.findAll { !it.path.contains('curse.maven') || it.name.startsWith('balm-531761-') }.collect { it.absolutePath }
+        args sourceSets.main.compileClasspath.files.findAll { !it.path.contains('curse.maven') || it.name.startsWith('balm-531761-') || it.name.startsWith('puzzles-lib-495476-') }.collect { it.absolutePath }
     }
 }
 sourceSets.bootstrap.resources.srcDir(indexDir)

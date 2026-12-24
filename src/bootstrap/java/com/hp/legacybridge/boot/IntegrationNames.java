@@ -7,6 +7,7 @@ import org.objectweb.asm.tree.*;
 /** 每个输入包独立记录当前类实际涉及的前置。只对命中的类检查专有调用。 */
 final class IntegrationNames extends Remapper {
     private final Names base;
+    private boolean puzzles;
     private boolean balm;
     private boolean kotlin;
     private boolean jei;
@@ -19,13 +20,17 @@ final class IntegrationNames extends Remapper {
     private Boolean geckoMath;
     IntegrationNames(Names base) { this.base = base; }
     void begin(byte[] source) {
-        balm = kotlin = jei = jade = curios = gecko = architectury = vertexBuffer = false;
+        puzzles = balm = kotlin = jei = jade = curios = gecko = architectury = vertexBuffer = false;
         this.source = source;
         geckoMath = null;
     }
     @Override public String map(String name) {
         if (name.equals("me/shedaniel/autoconfig/util/forge/UtilsImpl"))
             return "me/shedaniel/autoconfig/util/neoforge/UtilsImpl";
+        if (name.startsWith(PuzzlesCalls.ROOT)) {
+            puzzles = true;
+            return PuzzlesCalls.map(name);
+        }
         if (name.startsWith(BalmCalls.ROOT)) {
             balm = true;
             return BalmCalls.map(name);
@@ -73,6 +78,7 @@ final class IntegrationNames extends Remapper {
         return mapped instanceof org.objectweb.asm.Handle handle ? KotlinCalls.handle(handle) : mapped;
     }
     @Override public String mapMethodName(String owner,String name,String desc) {
+        if (owner.startsWith(PuzzlesCalls.ROOT)) return PuzzlesCalls.method(owner,name,desc);
         if (name.equals("getEventBus$kfflang") && owner.equals(KotlinCalls.ROOT + "KotlinModContainer")
                 && desc.equals("()L" + Api.FG + "eventbus/api/IEventBus;")) return "getEventBus";
         if (name.equals("arch$tab")) architectury = true;
@@ -80,9 +86,13 @@ final class IntegrationNames extends Remapper {
                 && desc.contains("L" + RenderCalls.V + "BufferBuilder;")) vertexBuffer = true;
         return base.mapMethodName(owner,name,desc);
     }
-    @Override public String mapFieldName(String owner,String name,String desc) { return base.mapFieldName(owner,name,desc); }
+    @Override public String mapFieldName(String owner,String name,String desc) {
+        if (owner.startsWith(PuzzlesCalls.ROOT)) return PuzzlesCalls.field(owner,name);
+        return base.mapFieldName(owner,name,desc);
+    }
     @Override public String mapInvokeDynamicMethodName(String name,String desc) { return base.mapInvokeDynamicMethodName(name,desc); }
     void adapt(Api api,ClassNode node,List<MethodNode> generated,Set<String> errors) {
+        if (puzzles) PuzzlesCalls.patch(api,node,generated);
         if (balm) BalmCalls.patch(api,node);
         if (kotlin) KotlinCalls.patch(node,errors);
         if (vertexBuffer) ClothRenderCalls.patch(api, node, generated);

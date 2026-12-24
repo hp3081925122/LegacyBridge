@@ -48,7 +48,8 @@ public final class CapabilityState {
             var stored = nativeCache.get(key);
             if (stored != null && stored.isPresent()) return stored.cast();
         }
-        T nativeValue = CapabilitiesBridge.query(owner,type,side);
+        T result = CapabilitiesBridge.query(owner,type,side);
+        T nativeValue = result != null ? result : type.fallback(owner);
         if (nativeValue == null) return LazyOptional.empty();
         if (nativeCache == null) nativeCache = new HashMap<>();
         var answer = LazyOptional.of(() -> nativeValue);

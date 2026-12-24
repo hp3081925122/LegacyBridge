@@ -32,6 +32,10 @@ public final class PluginAudit {
             root = "me/shedaniel/";
             plugin = "clothconfig2/api/ConfigBuilder";
             marker = null;
+        } else if (target.equals("puzzleslib")) {
+            root = "fuzs/puzzleslib/";
+            plugin = "core/v1/ModConstructor";
+            marker = null;
         } else if (target.equals("balm")) {
             root = "net/blay09/mods/balm/";
             plugin = "Balm";
@@ -69,6 +73,8 @@ public final class PluginAudit {
         // 动画队列的部分操作继承自标准库，标准库不在游戏符号索引内。
         if (platform.inherits(owner,"java/util/LinkedList") && Arrays.stream(LinkedList.class.getMethods())
                 .anyMatch(m -> m.getName().equals(name) && Type.getMethodDescriptor(m).equals(desc))) return;
+        if (root.equals("fuzs/puzzleslib/") && platform.inherits(owner,"java/util/Collection")
+                && Arrays.stream(Collection.class.getMethods()).anyMatch(m -> m.getName().equals(name) && Type.getMethodDescriptor(m).equals(desc))) return;
         if (root.equals("dev/architectury/")) {
             for (Class<?> type : List.of(Iterable.class, java.util.function.Supplier.class,
                     java.util.function.IntSupplier.class, java.util.function.IntConsumer.class)) {
@@ -97,7 +103,8 @@ public final class PluginAudit {
                 else if (i instanceof LdcInsnNode ldc) handle(ldc.cst);
             }
         }
-        if (root.equals("dev/architectury/") || root.equals("me/shedaniel/") || root.equals("net/blay09/mods/balm/")) return true;
+        if (root.equals("dev/architectury/") || root.equals("me/shedaniel/")
+                || root.equals("net/blay09/mods/balm/") || root.equals("fuzs/puzzleslib/")) return true;
         if (root.equals(api)) return node.interfaces.stream().anyMatch(i -> platform.inherits(i,api + plugin))
                 || platform.inherits(node.superName,api + plugin);
         if (marker == null) return platform.inherits(node.name,api + plugin) || node.interfaces.contains(api + plugin)
@@ -116,8 +123,8 @@ public final class PluginAudit {
         try (var zip = new ZipFile(path.toFile())) {
             var pending = new ArrayList<byte[]>();
             boolean cloth = root.equals("me/shedaniel/");
-            boolean balm = root.equals("net/blay09/mods/balm/");
-            if (cloth || balm) {
+            boolean complete = cloth || root.equals("net/blay09/mods/balm/") || root.equals("fuzs/puzzleslib/");
+            if (complete) {
                 // 配置界面可能使用模组自带的按钮父类，还要应用原包声明的访问转换规则。
                 var input = Archive.inspect(path);
                 if (input != null) tr.inspect(input, zip);
@@ -127,7 +134,7 @@ public final class PluginAudit {
                 byte[] source = Archive.bytes(zip,e);
                 String constants = new String(source, java.nio.charset.StandardCharsets.ISO_8859_1);
                 boolean referenced = cloth ? ClothConfigTypes.referenced(constants) : constants.contains(root);
-                if (cloth || balm || referenced) tr.declare(e.getName(),source);
+                if (complete || referenced) tr.declare(e.getName(),source);
                 if (referenced) pending.add(source);
             }
             var translated = pending.stream().map(tr::translate).toList();
@@ -136,6 +143,7 @@ public final class PluginAudit {
                 if (checkClass(code)) plugins++;
                 tr.check(code);
             }
+            if (root.equals("fuzs/puzzleslib/")) tr.finish();
         }
         System.out.println(path.getFileName()+"\t"+classes+"\t"+plugins+"\t"+unsupported.size()+"\t"+internal.size()+"\t"+errors.size()
                 +"\t"+String.join(" | ",unsupported)+"\t"+String.join(" | ",internal)+"\t"+String.join(" | ",errors));
